@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accuracy Kept Under a One-Second TTFT SLO with Adaptive Depth | LoopDuet</title>
+<meta name="description" content="On recurrent OLMo, adaptive prefill depth met a one-second TTFT for every request, 0.92 and 1.35 EM points above fixed depth 3 at equal attainment.">
+<link rel="canonical" href="https://zhixudu.github.io/projects/loopduet/adaptive-depth-one-second-ttft-slo-accuracy/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Accuracy Kept Under a One-Second TTFT SLO with Adaptive Depth", "description": "On recurrent OLMo, adaptive prefill depth met a one-second TTFT for every request, 0.92 and 1.35 EM points above fixed depth 3 at equal attainment.", "about": "Quality retained at full TTFT attainment", "url": "https://zhixudu.github.io/projects/loopduet/adaptive-depth-one-second-ttft-slo-accuracy/", "dateModified": "2026-12-19", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Not All Loops Cost the Same: Phase-Dependent Depth for Serving Looped Transformers", "url": "https://arxiv.org/abs/2611.07211"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
+:root{
+  --paper:#f7f6f2;--ink:#1b1d22;--muted:#5d6068;--rule:#dcdad3;--card:#ffffff;--accent:#1f4e79;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--serif)}
+main{max-width:44rem;margin:0 auto;padding-inline:1.25rem;padding-block:2.5rem 4rem}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:1.85rem;line-height:1.25;margin:0;text-wrap:balance;font-weight:600}
+h2{font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:2.4rem 0 .8rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+h3{font:600 1rem var(--sans);margin:1.2rem 0 .2rem}
+p{max-width:65ch}
+.meta,.small{color:var(--muted);font-size:.92rem}
+.venue{display:inline-block;font:600 .74rem var(--sans);letter-spacing:.04em;color:var(--accent);border:1px solid currentColor;border-radius:3px;padding:.05rem .45rem}
+.links{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font:500 .88rem var(--sans)}
+.head{display:grid;gap:.6rem;margin-bottom:.4rem}
+.pub{display:grid;gap:.3rem;padding-block:1.1rem;border-bottom:1px solid var(--rule)}
+.pub .t{font-weight:600;line-height:1.35}
+.pub .t a{color:var(--ink);text-decoration:none}
+.pub .t a:hover{color:var(--accent)}
+pre{background:var(--card);border:1px solid var(--rule);padding:1rem;overflow-x:auto;font:.78rem/1.5 var(--mono)}
+nav{display:flex;gap:1rem;font:500 .88rem var(--sans);margin-bottom:2rem}
+nav a{text-decoration:none}
+details{margin-top:2.4rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lede{font-size:1.08rem;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font:.9rem/1.45 var(--sans)}
+.tw{overflow-x:auto}
+td,th{text-align:left;vertical-align:top;padding:.45rem .6rem .45rem 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted)}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+ul.rel{padding-left:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="https://zhixudu.github.io/">&larr; Zhixu Du</a><a href="https://zhixudu.github.io/projects/loopduet/">LoopDuet paper page</a></nav>
+<div class="head"><div><span class="venue">Under review</span></div>
+<h1>Accuracy Kept Under a One-Second TTFT SLO with Adaptive Depth</h1>
+<p class="lede">How much accuracy can adaptive computation keep while meeting a one-second time-to-first-token SLO?</p></div>
+<h2>Answer</h2>
+<p>Adaptive computation kept about one EM point more than a fixed reduced depth while meeting a one-second time-to-first-token (TTFT) target for every request. In LoopDuet (Du et al., 2026), recurrent OLMo serves the full HotpotQA set at decoding depth 4 while a queue-age controller moves the prefilling depth among 2, 3, and 4. At Poisson 60 requests/s the controller reaches 100% one-second attainment with EM 37.27. On an alternating 10/60 requests/s burst trace it reaches 100% with EM 37.77. The most accurate fixed setting with the same attainment, fixed P = 3, gives EM 36.35 and 36.42, so the controller retains 0.92 and 1.35 more EM points.</p><p>Keeping full prefilling depth all the time does not meet the target. Fixed P = 4 has higher EM, 38.04, but reaches only 8.6% attainment at Poisson 60 and 46.9% on the 10/60 burst. Fixed P = 2 always attains the target but drops EM to 31.74 on the Poisson 60 trace and 31.82 on the 10/60 trace. At Poisson 60 the controller&#x27;s median and 99th-percentile TTFT are 0.486 and 0.725 seconds; on the 10/60 trace its p99 TTFT is 0.682 seconds. It spends approximately 87% of wall time at P = 4, restoring depth whenever queue age allows.</p><p>At Poisson 40 requests/s, capacity is sufficient, the controller stays at P = 4, and both it and fixed P = 4 meet the target, with EM 37.96 and 37.92.</p><p>Under heavier load the result becomes a trade-off rather than a gain at equal attainment. On a 20/80 requests/s burst, the controller gives EM 35.12 at 87.5% attainment with p99 TTFT 1.110 seconds, while fixed P = 2 reaches 100% at EM 31.91. The +3.21-point EM difference there comes with 12.5 percentage points lower attainment.</p>
+<h2>Key numbers</h2>
+<div class="tw"><table><thead><tr><th>Value</th><th>Meaning</th><th>Where in the paper</th></tr></thead><tbody><tr><td>37.27</td><td>EM at 100% one-second TTFT attainment, Poisson 60 requests/s</td><td>Table 2</td></tr><tr><td>37.77</td><td>EM at 100% attainment, 10/60 requests/s burst trace</td><td>Table 2, Figure 5</td></tr><tr><td>1.35</td><td>EM points gained over fixed P = 3 on the 10/60 burst at equal attainment</td><td>Section 4.4</td></tr><tr><td>8.6</td><td>One-second TTFT attainment (%) of fixed P = 4 at Poisson 60 requests/s</td><td>Table 2</td></tr></tbody></table></div>
+<h2>Setup</h2>
+<p>Models: Huginn-0125 (2/4/2 prelude/core/coda layers, width 5,280) and recurrent OLMo-2 retrofits (4/6/4 layers, width 2,048) trained at 16 and 32 loops (OLMo r16 and r32). Serving: vLLM 0.14.1, bf16, one exclusively used A100-SXM4-80GB, prefix caching disabled, shared KV cache with one plane per core layer. Workload: all 7,405 HotpotQA examples, OLMo r32 at S = 4 with four-paragraph prompts, open-loop seeded arrivals with C = 128; TTFT starts at scheduled arrival and includes queueing. Controls: fixed (4, 4), (4, 3), and (4, 2). Controller parameters (Pmax, Pmin) = (4, 2) fixed before all traces.</p>
+<p class="small">Holds for the four evaluated arrival traces on one OLMo checkpoint and HotpotQA, with the SLO defined as TTFT at most one second.</p>
+<h2>Source</h2>
+<p><a href="https://zhixudu.github.io/projects/loopduet/">Not All Loops Cost the Same: Phase-Dependent Depth for Serving Looped Transformers</a>. Zhixu Du, Yuhan Cheng, Hai (Helen) Li, Yiran Chen. Under review, 2026. Evidence: Section 4.4; Table 2; Figure 5.</p>
+<div class="links"><a href="https://arxiv.org/abs/2611.07211">arXiv</a> <a href="https://arxiv.org/pdf/2611.07211">PDF</a> <a href="https://zhixudu.github.io/projects/loopduet/citation.bib">BibTeX</a></div>
+<h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/loopduet/queue-age-controller-adaptive-prefill-depth/">Load-Adaptive Model Depth Controller for TTFT Targets</a></li><li><a href="https://zhixudu.github.io/projects/loopduet/prefill-compute-reduction-tpot-queueing-latency/">Prefill Compute Reduction Effects on TPOT and Queueing Delay</a></li><li><a href="https://zhixudu.github.io/projects/loopduet/huginn-prefill-only-loop-reduction-vs-uniform-depth/">Huginn Serving: Prefill-Only Loop Cuts vs Uniform Depth Cuts</a></li></ul>
+<details><summary>Citation (BibTeX)</summary>
+<pre>@misc{du2026loopduet,
+  title         = {Not All Loops Cost the Same: Phase-Dependent Depth for Serving Looped Transformers},
+  author        = {Du, Zhixu and Cheng, Yuhan and Li, Hai and Chen, Yiran},
+  year          = {2026},
+  eprint        = {2611.07211},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2611.07211}
+}
+</pre>
+</details>
+
+</main>
+</body>
+</html>

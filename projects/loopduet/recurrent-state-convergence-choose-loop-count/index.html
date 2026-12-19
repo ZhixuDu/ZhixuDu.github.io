@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choosing Loop Counts from Recurrent Hidden-State Convergence | LoopDuet</title>
+<meta name="description" content="As a screen: a 90th-percentile prompt-state distance below about 0.24 proposed 3-4 loops for OLMo and 13-16 for Huginn, then validated on tasks.">
+<link rel="canonical" href="https://zhixudu.github.io/projects/loopduet/recurrent-state-convergence-choose-loop-count/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Choosing Loop Counts from Recurrent Hidden-State Convergence", "description": "As a screen: a 90th-percentile prompt-state distance below about 0.24 proposed 3-4 loops for OLMo and 13-16 for Huginn, then validated on tasks.", "about": "Recurrent-state convergence as a screen for prefill depth", "url": "https://zhixudu.github.io/projects/loopduet/recurrent-state-convergence-choose-loop-count/", "dateModified": "2026-12-19", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Not All Loops Cost the Same: Phase-Dependent Depth for Serving Looped Transformers", "url": "https://arxiv.org/abs/2611.07211"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
+:root{
+  --paper:#f7f6f2;--ink:#1b1d22;--muted:#5d6068;--rule:#dcdad3;--card:#ffffff;--accent:#1f4e79;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--serif)}
+main{max-width:44rem;margin:0 auto;padding-inline:1.25rem;padding-block:2.5rem 4rem}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:1.85rem;line-height:1.25;margin:0;text-wrap:balance;font-weight:600}
+h2{font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:2.4rem 0 .8rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+h3{font:600 1rem var(--sans);margin:1.2rem 0 .2rem}
+p{max-width:65ch}
+.meta,.small{color:var(--muted);font-size:.92rem}
+.venue{display:inline-block;font:600 .74rem var(--sans);letter-spacing:.04em;color:var(--accent);border:1px solid currentColor;border-radius:3px;padding:.05rem .45rem}
+.links{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font:500 .88rem var(--sans)}
+.head{display:grid;gap:.6rem;margin-bottom:.4rem}
+.pub{display:grid;gap:.3rem;padding-block:1.1rem;border-bottom:1px solid var(--rule)}
+.pub .t{font-weight:600;line-height:1.35}
+.pub .t a{color:var(--ink);text-decoration:none}
+.pub .t a:hover{color:var(--accent)}
+pre{background:var(--card);border:1px solid var(--rule);padding:1rem;overflow-x:auto;font:.78rem/1.5 var(--mono)}
+nav{display:flex;gap:1rem;font:500 .88rem var(--sans);margin-bottom:2rem}
+nav a{text-decoration:none}
+details{margin-top:2.4rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lede{font-size:1.08rem;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font:.9rem/1.45 var(--sans)}
+.tw{overflow-x:auto}
+td,th{text-align:left;vertical-align:top;padding:.45rem .6rem .45rem 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted)}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+ul.rel{padding-left:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="https://zhixudu.github.io/">&larr; Zhixu Du</a><a href="https://zhixudu.github.io/projects/loopduet/">LoopDuet paper page</a></nav>
+<div class="head"><div><span class="venue">Under review</span></div>
+<h1>Choosing Loop Counts from Recurrent Hidden-State Convergence</h1>
+<p class="lede">Can hidden-state convergence across recurrent iterations predict how many loops a looped model needs?</p></div>
+<h2>Answer</h2>
+<p>Hidden-state convergence across recurrent iterations is a useful screen for candidate loop counts, but not a replacement for task validation. LoopDuet (Du et al., 2026) proposes prefilling depths for looped transformers from one replay of recorded answers. The model first generates answers at its reference depth (32 for OLMo r32 and Huginn, 16 for OLMo r16). It is then run on the original prompts with the answer tokens fixed, recording hidden states at every loop. Next-token predictions during replay match the recorded answers 95.1 to 99.6% of the time across nine checkpoint-task combinations.</p><p>For token i, the normalized distance between loops P and S is d_i(P; S) = ||h_i^P − h_i^S||_2 / ||h_i^S||_2, computed separately for ordinary prompt tokens, the final prompt token, and decoding tokens. A candidate (S, P) is proposed when q.9(P; S), the 90th percentile of ordinary-prompt distances, is at most τ ≈ 0.24. One replay supplies statistics for every candidate loop pair. The distance curves suggest prefilling depths around 3 to 4 for OLMo and 13 to 16 for Huginn.</p><p>The threshold transfers across checkpoints. The pooled value is 0.240964, and fitting on two checkpoints while holding out the third gives 0.236799 to 0.240964. Against a quality criterion of at most one point of accuracy loss plus a non-significant exact McNemar test at the five-percent level, the 90th-percentile rule agrees in 37/44 configurations both pooled and held out, while mean and median distances drop to 36/44 and 34/44 after transfer.</p><p>Small distances do not guarantee small losses. On ARC, distances below 0.18 accompany losses of 1.45 to 1.88 points, and OLMo GSM8K (32, 8) loses 1.29 points at distance 0.037. Demonstrations make up 90.28% and 91.10% of ordinary prompt tokens on OLMo r32 and Huginn GSM8K, so aggregate distances largely reflect them.</p>
+<h2>Key numbers</h2>
+<div class="tw"><table><thead><tr><th>Value</th><th>Meaning</th><th>Where in the paper</th></tr></thead><tbody><tr><td>0.24</td><td>Proposed threshold on the 90th-percentile prompt-state distance</td><td>Section 4.6, Eq. 6</td></tr><tr><td>0.236799</td><td>Lowest held-out fitted threshold</td><td>Table A3</td></tr><tr><td>37/44</td><td>Agreement of the 90th-percentile rule with the task-quality criterion, held out</td><td>Table A4</td></tr><tr><td>95.1–99.6%</td><td>Next-token match rate during answer replay</td><td>Appendix G</td></tr></tbody></table></div>
+<h2>Setup</h2>
+<p>Models: Huginn-0125 (2/4/2 prelude/core/coda layers, width 5,280) and recurrent OLMo-2 retrofits (4/6/4 layers, width 2,048) trained at 16 and 32 loops (OLMo r16 and r32). Serving: vLLM 0.14.1, bf16, one exclusively used A100-SXM4-80GB, prefix caching disabled, shared KV cache with one plane per core layer. Diagnostics span eight model-task groups across three checkpoints (GSM8K, ARC-Challenge, HotpotQA), 44 prefilling-depth configurations and 28 uniform-depth configurations, with states taken from one reference-depth replay per checkpoint and task.</p>
+<p class="small">Reference states are finite-depth references, not demonstrated fixed points, and the threshold is calibrated on the default prompt constructions.</p>
+<h2>Source</h2>
+<p><a href="https://zhixudu.github.io/projects/loopduet/">Not All Loops Cost the Same: Phase-Dependent Depth for Serving Looped Transformers</a>. Zhixu Du, Yuhan Cheng, Hai (Helen) Li, Yiran Chen. Under review, 2026. Evidence: Section 4.6; Eqs. 5-6; Appendix G; Tables A3-A4.</p>
+<div class="links"><a href="https://arxiv.org/abs/2611.07211">arXiv</a> <a href="https://arxiv.org/pdf/2611.07211">PDF</a> <a href="https://zhixudu.github.io/projects/loopduet/citation.bib">BibTeX</a></div>
+<h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/loopduet/prompt-vs-generated-token-state-tolerance-recurrence/">Prompt vs Generated Token Tolerance to Truncated Recurrence</a></li><li><a href="https://zhixudu.github.io/projects/loopduet/loop-depth-sensitivity-gsm8k-hotpotqa-arc/">Loop Depth Sensitivity by Task: GSM8K, HotpotQA, and ARC</a></li><li><a href="https://zhixudu.github.io/projects/loopduet/huginn-0125-recurrent-olmo-2-architecture/">Huginn-0125 and Recurrent OLMo-2: Prelude, Core, Coda Layers</a></li></ul>
+<details><summary>Citation (BibTeX)</summary>
+<pre>@misc{du2026loopduet,
+  title         = {Not All Loops Cost the Same: Phase-Dependent Depth for Serving Looped Transformers},
+  author        = {Du, Zhixu and Cheng, Yuhan and Li, Hai and Chen, Yiran},
+  year          = {2026},
+  eprint        = {2611.07211},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2611.07211}
+}
+</pre>
+</details>
+
+</main>
+</body>
+</html>
