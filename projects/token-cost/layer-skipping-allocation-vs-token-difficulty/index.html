@@ -6,7 +6,7 @@
 <title>Layer-Skipping Allocations vs Cross-Model Token Difficulty | Token cost (MoA)</title>
 <meta name="description" content="Weakly: FlexiDepth&#x27;s learned layer allocations correlated 0.209 (Qwen panel) and 0.213 (OLMo panel) with reproduction indices on 600 generations.">
 <link rel="canonical" href="https://zhixudu.github.io/projects/token-cost/layer-skipping-allocation-vs-token-difficulty/">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Layer-Skipping Allocations vs Cross-Model Token Difficulty", "description": "Weakly: FlexiDepth's learned layer allocations correlated 0.209 (Qwen panel) and 0.213 (OLMo panel) with reproduction indices on 600 generations.", "about": "Agreement with learned layer-skipping allocations", "url": "https://zhixudu.github.io/projects/token-cost/layer-skipping-allocation-vs-token-difficulty/", "dateModified": "2026-11-10", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Weijia Han"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute", "url": "https://arxiv.org/abs/2610.02491"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Layer-Skipping Allocations vs Cross-Model Token Difficulty", "description": "Weakly: FlexiDepth's learned layer allocations correlated 0.209 (Qwen panel) and 0.213 (OLMo panel) with reproduction indices on 600 generations.", "about": "Agreement with learned layer-skipping allocations", "url": "https://zhixudu.github.io/projects/token-cost/layer-skipping-allocation-vs-token-difficulty/", "dateModified": "2026-12-19", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Weijia Han"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute", "url": "https://arxiv.org/abs/2610.02491"}}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
 <style>
 /* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
@@ -53,7 +53,7 @@ ul.rel{padding-left:1.1rem}
 <body>
 <main>
 <nav><a href="https://zhixudu.github.io/">&larr; Zhixu Du</a><a href="https://zhixudu.github.io/projects/token-cost/">Token cost (MoA) paper page</a></nav>
-<div class="head"><div><span class="venue">Under review</span></div>
+<div class="head"><div><span class="venue">ICLR 2027</span></div>
 <h1>Layer-Skipping Allocations vs Cross-Model Token Difficulty</h1>
 <p class="lede">Do layer-skipping models spend more depth on the tokens that need larger models?</p></div>
 <h2>Answer</h2>
@@ -64,17 +64,16 @@ ul.rel{padding-left:1.1rem}
 <p>Released FlexiPatterns records of FlexiDepth (learned layer skipping in Llama-3-8B): 600 generations, 82,783 labelled native tokens across six task splits (copy, continue, summarize, repeat, add, product). Reproduction indices come from the Qwen2.5 and OLMo-2 panels; partial rank correlations control log position and word length, with bootstrap SDs.</p>
 <p class="small">Shown on FlexiDepth&#x27;s released task splits only; most splits are not checker-verified.</p>
 <h2>Source</h2>
-<p><a href="https://zhixudu.github.io/projects/token-cost/">What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute</a>. Zhixu Du, Weijia Han, Hai (Helen) Li, Yiran Chen. Under review, 2026. Evidence: Appendix C.3, Table A7.</p>
+<p><a href="https://zhixudu.github.io/projects/token-cost/">What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute</a>. Zhixu Du, Weijia Han, Hai (Helen) Li, Yiran Chen. International Conference on Learning Representations (ICLR 2027), 2027. Evidence: Appendix C.3, Table A7.</p>
 <div class="links"><a href="https://arxiv.org/abs/2610.02491">arXiv</a> <a href="https://arxiv.org/pdf/2610.02491">PDF</a> <a href="https://zhixudu.github.io/projects/token-cost/citation.bib">BibTeX</a></div>
 <h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/token-cost/llm-families-same-hard-tokens-shared-difficulty/">Do Different LLM Families Find the Same Tokens Hard?</a></li><li><a href="https://zhixudu.github.io/projects/token-cost/per-token-compute-requirements-llm/">Measuring How Much Compute Each LLM Token Needs</a></li><li><a href="https://zhixudu.github.io/projects/token-cost/token-type-predict-tokens-needing-larger-model/">Do Numbers or Punctuation Predict Tokens Needing Larger Models?</a></li></ul>
 <details><summary>Citation (BibTeX)</summary>
-<pre>@misc{du2026token,
-  title         = {What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute},
-  author        = {Du, Zhixu and Han, Weijia and Li, Hai and Chen, Yiran},
-  year          = {2026},
-  eprint        = {2610.02491},
-  archivePrefix = {arXiv},
-  url           = {https://arxiv.org/abs/2610.02491}
+<pre>@inproceedings{du2027token,
+  title     = {What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute},
+  author    = {Du, Zhixu and Han, Weijia and Li, Hai and Chen, Yiran},
+  booktitle = {International Conference on Learning Representations (ICLR 2027)},
+  year      = {2027},
+  url       = {https://arxiv.org/abs/2610.02491}
 }
 </pre>
 </details>

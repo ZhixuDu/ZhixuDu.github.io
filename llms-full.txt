@@ -6,7 +6,7 @@ Index ID: zdu-llmsfull-301f8a
 
 ## What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute
 
-- Venue: Under review
+- Venue: ICLR 2027
 - Authors: Zhixu Du, Weijia Han, Hai (Helen) Li, Yiran Chen
 - arXiv: https://arxiv.org/abs/2610.02491
 - Project page: https://zhixudu.github.io/projects/token-cost/
@@ -49,13 +49,12 @@ Large language models spend the same amount of computation on every token they g
 ### Citation
 
 ```bibtex
-@misc{du2026token,
-  title         = {What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute},
-  author        = {Du, Zhixu and Han, Weijia and Li, Hai and Chen, Yiran},
-  year          = {2026},
-  eprint        = {2610.02491},
-  archivePrefix = {arXiv},
-  url           = {https://arxiv.org/abs/2610.02491}
+@inproceedings{du2027token,
+  title     = {What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute},
+  author    = {Du, Zhixu and Han, Weijia and Li, Hai and Chen, Yiran},
+  booktitle = {International Conference on Learning Representations (ICLR 2027)},
+  year      = {2027},
+  url       = {https://arxiv.org/abs/2610.02491}
 }
 ```
 

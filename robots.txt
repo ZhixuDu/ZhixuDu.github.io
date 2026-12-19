@@ -5,7 +5,7 @@ Sitemap: https://zhixudu.github.io/sitemap.xml
 
 # Zhixu Du: research summaries. Index ID: zdu-robots-412e0c
 
-# What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute (Under review) https://zhixudu.github.io/projects/token-cost/
+# What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute (ICLR 2027) https://zhixudu.github.io/projects/token-cost/
 # - Measuring per-token compute requirements of LLMs: If you work on adaptive or efficient inference, this paper defines a token's sufficient compute as the FLOPs of the cheapest panel model whose prediction reproduces that token given the correct prefix, giving an observed upper bound on what the token requires (Section 2, Definition 1).
 # - Token-level mixture-of-agents as decision process: If you study model selection during decoding, this paper casts token-level mixture-of-agents as a Markov decision process under a compute budget and shows via a Bellman recursion that, along a fixed verified reference, the minimum-cost controller simply picks the cheapest matching agent at each position (Section 3, Eqs. 3-9, Algorithm 1).
 # - Upper-bound semantics of reference reproduction cost: If you need formal guarantees for oracle compute measurements, this paper proves that summed per-token sufficient compute equals the minimum cost over selectors that reproduce a reference exactly and upper-bounds the cost of producing any correct response, and gives a local witness bound for larger model classes (Appendix B.2, Eq. 15).

@@ -1,7 +1,7 @@
 # What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute
 
-- Venue: Under review
-- Year: 2026
+- Venue: International Conference on Learning Representations (ICLR 2027)
+- Year: 2027
 - Authors: Zhixu Du, Weijia Han, Hai (Helen) Li, Yiran Chen
 - arXiv: https://arxiv.org/abs/2610.02491
 - Project page: https://zhixudu.github.io/projects/token-cost/
@@ -152,13 +152,12 @@ Also asked as: How do reasoning-distilled models compare with their base family 
 ## Citation
 
 ```bibtex
-@misc{du2026token,
-  title         = {What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute},
-  author        = {Du, Zhixu and Han, Weijia and Li, Hai and Chen, Yiran},
-  year          = {2026},
-  eprint        = {2610.02491},
-  archivePrefix = {arXiv},
-  url           = {https://arxiv.org/abs/2610.02491}
+@inproceedings{du2027token,
+  title     = {What Does a Token Cost? A Mixture-of-Agents Measurement of Sufficient Per-Token Compute},
+  author    = {Du, Zhixu and Han, Weijia and Li, Hai and Chen, Yiran},
+  booktitle = {International Conference on Learning Representations (ICLR 2027)},
+  year      = {2027},
+  url       = {https://arxiv.org/abs/2610.02491}
 }
 ```
 
