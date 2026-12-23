@@ -5,6 +5,7 @@
 - Authors: Zhixu Du, Weijia Han, Hai (Helen) Li, Yiran Chen
 - arXiv: https://arxiv.org/abs/2610.02491
 - Project page: https://zhixudu.github.io/projects/token-cost/
+- Code: https://github.com/ZhixuDu/MoA4TokenVal
 
 ## Extended abstract
 

@@ -5,6 +5,7 @@
 - Authors: Zhixu Du, Yuhan Cheng, Hai (Helen) Li, Yiran Chen
 - arXiv: https://arxiv.org/abs/2611.07211
 - Project page: https://zhixudu.github.io/projects/loopduet/
+- Code: https://github.com/ZhixuDu/LoopDuet
 
 ## Extended abstract
 
