@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why Frozen Attention Reuse Drifts After the First Digits | ROLM</title>
+<meta name="description" content="With a frozen early read, the needle&#x27;s weight goes stale: the model starts the right number and then loses it. Frozen reuse loses 35 of 500...">
+<link rel="canonical" href="https://zhixudu.github.io/projects/rolm/frozen-attention-reuse-failure-digit-drift-needle-retrieval/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Why Frozen Attention Reuse Drifts After the First Digits", "description": "With a frozen early read, the needle's weight goes stale: the model starts the right number and then loses it. Frozen reuse loses 35 of 500 single-needle answers, 34 of which start with the correct digit.", "about": "Frozen reuse finds the needle, then loses it digit by digit", "url": "https://zhixudu.github.io/projects/rolm/frozen-attention-reuse-failure-digit-drift-needle-retrieval/", "dateModified": "2026-12-29", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://zhixudu.github.io/projects/rolm/"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
+:root{
+  --paper:#f7f6f2;--ink:#1b1d22;--muted:#5d6068;--rule:#dcdad3;--card:#ffffff;--accent:#1f4e79;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--serif)}
+main{max-width:44rem;margin:0 auto;padding-inline:1.25rem;padding-block:2.5rem 4rem}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:1.85rem;line-height:1.25;margin:0;text-wrap:balance;font-weight:600}
+h2{font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:2.4rem 0 .8rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+h3{font:600 1rem var(--sans);margin:1.2rem 0 .2rem}
+p{max-width:65ch}
+.meta,.small{color:var(--muted);font-size:.92rem}
+.soon{color:var(--muted);opacity:.6;cursor:default}
+.venue{display:inline-block;font:600 .74rem var(--sans);letter-spacing:.04em;color:var(--accent);border:1px solid currentColor;border-radius:3px;padding:.05rem .45rem}
+.links{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font:500 .88rem var(--sans)}
+.head{display:grid;gap:.6rem;margin-bottom:.4rem}
+.pub{display:grid;gap:.3rem;padding-block:1.1rem;border-bottom:1px solid var(--rule)}
+.pub .t{font-weight:600;line-height:1.35}
+.pub .t a{color:var(--ink);text-decoration:none}
+.pub .t a:hover{color:var(--accent)}
+pre{background:var(--card);border:1px solid var(--rule);padding:1rem;overflow-x:auto;font:.78rem/1.5 var(--mono)}
+nav{display:flex;gap:1rem;font:500 .88rem var(--sans);margin-bottom:2rem}
+nav a{text-decoration:none}
+details{margin-top:2.4rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lede{font-size:1.08rem;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font:.9rem/1.45 var(--sans)}
+.tw{overflow-x:auto}
+td,th{text-align:left;vertical-align:top;padding:.45rem .6rem .45rem 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted)}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+ul.rel{padding-left:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="https://zhixudu.github.io/">&larr; Zhixu Du</a><a href="https://zhixudu.github.io/projects/rolm/">ROLM paper page</a></nav>
+<div class="head"><div><span class="venue">Preprint</span></div>
+<h1>Why Frozen Attention Reuse Drifts After the First Digits</h1>
+<p class="lede">Why does reusing a frozen attention read make a model write the first digits of a number correctly and then drift?</p></div>
+<h2>Answer</h2>
+<p>Frozen reuse keeps both the output and the weight of the distant context from an earlier loop, the rule that FlashBlock uses for diffusion language models between denoising steps. Du et al. (2026) show what it does in looped models. On the first single-needle task of RULER, with Huginn-0125 and reads at loops 1, 8, and 16, frozen reuse loses 35 of the 500 answers that exact attention gets right, and 34 of them start with the correct digit. ROLM, with the same reads, loses none.</p><p>The wrong answers start correctly and then drift: 547144 for 5479144, 4524444 for 4524499, 8746543 for 8746014, 23654321 for 2368710, and 894321 for 8942330. The paper traces this to the stale weight. In one Huginn head, the chunk with the needle gets 1% of the attention at loop 1 and 99.9% at loop 4, so a weight frozen at an early loop does not follow the query to the needle.</p><p>The loss is broad. Frozen reuse falls more than 5 points below exact attention on 10 of the 13 RULER tasks, and its RULER average drops from 61.7% to 49.3%, with variable tracking at 17.8% against 44.5% and multi-key 3 at 10.8% against 27.0%. Short prompts suffer too: on GSM8K, whose prompts hold about 700 tokens, Huginn with frozen reuse solves 11.9% of the problems, against 20.1% for exact attention and 19.8% for ROLM. Frozen reuse also falls behind ROLM on GSM8K by 2.3 points on Llama-3.2 (p = 0.004), 1.7 points on OLMo-2 with 32 loops (p = 0.01), and 2.0 points on Dory2.0 (p &lt; 0.001), and it loses 6 points on both LongBench summarization tasks with Huginn.</p><p>The loss also depends on where the reads fall. On passkey retrieval, frozen reuse loses 0.6 points with reads at loops 1, 8, and 16 and 34 points with reads at loops 1, 2, 3, and 19, while ROLM with one chunk stays within 0.4 points of exact attention at all seven periodic schedules tested. Updating the weight with one dot product per chunk is what removes the drift.</p>
+<h2>Key numbers</h2>
+<div class="tw"><table><thead><tr><th>Value</th><th>Meaning</th><th>Where in the paper</th></tr></thead><tbody><tr><td>35 / 34</td><td>Single-needle answers lost by frozen reuse / of those, starting with the correct digit</td><td>Figure 5</td></tr><tr><td>49.3%</td><td>RULER accuracy of frozen reuse on Huginn (exact attention: 61.7%)</td><td>Table 1; Table 2</td></tr><tr><td>10 of 13</td><td>RULER tasks where frozen reuse falls more than 5 points</td><td>Section 4.2; Table 2</td></tr><tr><td>11.9%</td><td>Huginn GSM8K with frozen reuse (exact: 20.1%, ROLM: 19.8%)</td><td>Section 4.2; Table 1</td></tr></tbody></table></div>
+<h2>Setup</h2>
+<p>Huginn-0125, 32 loops, vLLM, reads at loops 1, 8, and 16; ROLM with 128 chunks and 64 near tokens. Frozen reuse uses the same reads, near tokens, and kernels, with outputs and weights both kept from the last read and no chunk read again. RULER at 4K (500 examples per task), GSM8K (1,319), LongBench-E (2,174).</p>
+<p class="small">Answer examples are from Huginn on the first single-needle RULER task; accuracy drops are reported for all four model families.</p>
+<h2>Source</h2>
+<p><a href="https://zhixudu.github.io/projects/rolm/">Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models</a>. Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen. Preprint, 2026. Evidence: Section 4.2; Figure 5; Tables 1, 2, 12.</p>
+<div class="links"><span class="soon" title="arXiv link coming soon">arXiv (coming soon)</span> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
+<h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/rolm/stale-attention-weight-vs-stale-output-reuse/">Stale Attention Weights vs Stale Outputs in Attention Reuse</a></li><li><a href="https://zhixudu.github.io/projects/rolm/streamingllm-window-attention-later-loops-looped-model/">Sliding-Window Attention in the Later Loops of a Looped Model</a></li><li><a href="https://zhixudu.github.io/projects/rolm/training-free-attention-reuse-accuracy-looped-models/">Accuracy of Training-Free Attention Reuse Across Looped Models</a></li></ul>
+<details><summary>Citation (BibTeX)</summary>
+<pre>@misc{du2026rolm,
+  title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
+  author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
+  year          = {2026},
+  url           = {https://zhixudu.github.io/projects/rolm/}
+}
+</pre>
+</details>
+
+</main>
+</body>
+</html>

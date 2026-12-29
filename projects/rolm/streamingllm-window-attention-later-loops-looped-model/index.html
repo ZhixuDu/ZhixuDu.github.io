@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sliding-Window Attention in the Later Loops of a Looped Model | ROLM</title>
+<meta name="description" content="Not for long-context tasks. On Huginn, reading everything in four loops and then only 4 sink and 256 recent tokens drops RULER from 61.7% to 9.3% and...">
+<link rel="canonical" href="https://zhixudu.github.io/projects/rolm/streamingllm-window-attention-later-loops-looped-model/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Sliding-Window Attention in the Later Loops of a Looped Model", "description": "Not for long-context tasks. On Huginn, reading everything in four loops and then only 4 sink and 256 recent tokens drops RULER from 61.7% to 9.3% and passkey retrieval from 70.4% to 2.2%.", "about": "Dropping distant context after early loops fails", "url": "https://zhixudu.github.io/projects/rolm/streamingllm-window-attention-later-loops-looped-model/", "dateModified": "2026-12-29", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://zhixudu.github.io/projects/rolm/"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
+:root{
+  --paper:#f7f6f2;--ink:#1b1d22;--muted:#5d6068;--rule:#dcdad3;--card:#ffffff;--accent:#1f4e79;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--serif)}
+main{max-width:44rem;margin:0 auto;padding-inline:1.25rem;padding-block:2.5rem 4rem}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:1.85rem;line-height:1.25;margin:0;text-wrap:balance;font-weight:600}
+h2{font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:2.4rem 0 .8rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+h3{font:600 1rem var(--sans);margin:1.2rem 0 .2rem}
+p{max-width:65ch}
+.meta,.small{color:var(--muted);font-size:.92rem}
+.soon{color:var(--muted);opacity:.6;cursor:default}
+.venue{display:inline-block;font:600 .74rem var(--sans);letter-spacing:.04em;color:var(--accent);border:1px solid currentColor;border-radius:3px;padding:.05rem .45rem}
+.links{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font:500 .88rem var(--sans)}
+.head{display:grid;gap:.6rem;margin-bottom:.4rem}
+.pub{display:grid;gap:.3rem;padding-block:1.1rem;border-bottom:1px solid var(--rule)}
+.pub .t{font-weight:600;line-height:1.35}
+.pub .t a{color:var(--ink);text-decoration:none}
+.pub .t a:hover{color:var(--accent)}
+pre{background:var(--card);border:1px solid var(--rule);padding:1rem;overflow-x:auto;font:.78rem/1.5 var(--mono)}
+nav{display:flex;gap:1rem;font:500 .88rem var(--sans);margin-bottom:2rem}
+nav a{text-decoration:none}
+details{margin-top:2.4rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lede{font-size:1.08rem;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font:.9rem/1.45 var(--sans)}
+.tw{overflow-x:auto}
+td,th{text-align:left;vertical-align:top;padding:.45rem .6rem .45rem 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted)}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+ul.rel{padding-left:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="https://zhixudu.github.io/">&larr; Zhixu Du</a><a href="https://zhixudu.github.io/projects/rolm/">ROLM paper page</a></nav>
+<div class="head"><div><span class="venue">Preprint</span></div>
+<h1>Sliding-Window Attention in the Later Loops of a Looped Model</h1>
+<p class="lede">Can a looped transformer attend only to a sliding window and sink tokens in its later loops?</p></div>
+<h2>Answer</h2>
+<p>Not without losing most long-context accuracy. Du et al. (2026) test StreamingLLM as a baseline for looped decoding on Huginn-0125: it reads the whole context in the first four loops and afterwards attends only to the first 4 tokens, the attention sinks, and the last 256 tokens. The prompt is processed with all 32 loops, so it decodes from the same cache as every other method.</p><p>Retrieval collapses. On RULER at 4K, accuracy falls from 61.7% to 9.3%, with the three one-needle tasks averaging 5.3% and the three multi-key tasks 3.8%. Passkey retrieval falls from 70.4% to 2.2%, losing 341 of 500 prompts and gaining none; in a separate run, it finds 2.4% whether it reads everything in its first 4 loops or only in its first loop. LongBench-E drops from 22.1 to 16.4, HotpotQA F1 from 44.50 to 36.05, and on Llama-3.2, RULER falls from 37.65% to 8.53%.</p><p>It is not faster either. StreamingLLM moves 18% of the bytes of exact attention and takes 195 ms per decode step with 64 requests at 3.7K context, against 180 ms for ROLM, which moves 15% and keeps the accuracy of exact attention (61.5% on RULER and 70.4% on passkey retrieval). Dropping the distant context after the first loops loses most of the retrieval accuracy.</p><p>The contrast shows what the later loops need from the distant context: not a new read, but a new weight for what was read. ROLM reads the context three times and, in every other loop, updates the weight of each of 128 chunks with one dot product and reads only the top chunk again, which keeps the needle within reach.</p>
+<h2>Key numbers</h2>
+<div class="tw"><table><thead><tr><th>Value</th><th>Meaning</th><th>Where in the paper</th></tr></thead><tbody><tr><td>9.3%</td><td>RULER accuracy of StreamingLLM on Huginn (exact attention: 61.7%)</td><td>Table 3; Table 11</td></tr><tr><td>2.2%</td><td>Passkey retrieval of StreamingLLM (341 lost, 0 gained)</td><td>Table 14</td></tr><tr><td>16.4</td><td>LongBench-E score of StreamingLLM (exact attention: 22.1)</td><td>Table 3; Table 12</td></tr><tr><td>195 ms</td><td>StreamingLLM decode step at 18% traffic, against 180 ms for ROLM at 15%</td><td>Table 3</td></tr></tbody></table></div>
+<h2>Setup</h2>
+<p>Huginn-0125, 32 loops, vLLM 0.14.1 on one A100-80GB, 64 requests at 3.7K context. StreamingLLM reads everything in four loops, then only the first 4 and last 256 tokens; the prompt is processed with all 32 loops. RULER (6,500 examples), passkey (500), LongBench-E (2,174), HotpotQA (7,405); the Llama-3.2 RULER run is in Table 15.</p>
+<p class="small">Measured on Huginn and Llama-3.2 at 4K context with the window and sink sizes given.</p>
+<h2>Source</h2>
+<p><a href="https://zhixudu.github.io/projects/rolm/">Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models</a>. Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen. Preprint, 2026. Evidence: Section 4.4; Tables 3, 11, 12, 14.</p>
+<div class="links"><span class="soon" title="arXiv link coming soon">arXiv (coming soon)</span> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
+<h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/rolm/frozen-attention-reuse-failure-digit-drift-needle-retrieval/">Why Frozen Attention Reuse Drifts After the First Digits</a></li><li><a href="https://zhixudu.github.io/projects/rolm/flashloop-wise-looped-transformer-kv-reuse-comparison/">Cross-Loop Attention Reuse vs FlashLoop and WISE</a></li><li><a href="https://zhixudu.github.io/projects/rolm/attention-chunks-as-mixture-of-experts-router-reuse/">Attention Over Context Chunks as a Mixture of Experts</a></li></ul>
+<details><summary>Citation (BibTeX)</summary>
+<pre>@misc{du2026rolm,
+  title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
+  author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
+  year          = {2026},
+  url           = {https://zhixudu.github.io/projects/rolm/}
+}
+</pre>
+</details>
+
+</main>
+</body>
+</html>

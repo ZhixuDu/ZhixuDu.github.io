@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Often a Looped Model Needs Full KV Reads | ROLM</title>
+<meta name="description" content="On Huginn with 32 loops, three full reads at loops 1, 8, and 16 bring the next-token KL from exact attention to 0.37 ×10⁻³ at 15% traffic; one read...">
+<link rel="canonical" href="https://zhixudu.github.io/projects/rolm/full-kv-read-schedule-looped-decoding-ablation/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "How Often a Looped Model Needs Full KV Reads", "description": "On Huginn with 32 loops, three full reads at loops 1, 8, and 16 bring the next-token KL from exact attention to 0.37 ×10⁻³ at 15% traffic; one read leaves 147 ×10⁻³.", "about": "How many full reads per token, and when", "url": "https://zhixudu.github.io/projects/rolm/full-kv-read-schedule-looped-decoding-ablation/", "dateModified": "2026-12-29", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://zhixudu.github.io/projects/rolm/"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
+:root{
+  --paper:#f7f6f2;--ink:#1b1d22;--muted:#5d6068;--rule:#dcdad3;--card:#ffffff;--accent:#1f4e79;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--serif)}
+main{max-width:44rem;margin:0 auto;padding-inline:1.25rem;padding-block:2.5rem 4rem}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:1.85rem;line-height:1.25;margin:0;text-wrap:balance;font-weight:600}
+h2{font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:2.4rem 0 .8rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+h3{font:600 1rem var(--sans);margin:1.2rem 0 .2rem}
+p{max-width:65ch}
+.meta,.small{color:var(--muted);font-size:.92rem}
+.soon{color:var(--muted);opacity:.6;cursor:default}
+.venue{display:inline-block;font:600 .74rem var(--sans);letter-spacing:.04em;color:var(--accent);border:1px solid currentColor;border-radius:3px;padding:.05rem .45rem}
+.links{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font:500 .88rem var(--sans)}
+.head{display:grid;gap:.6rem;margin-bottom:.4rem}
+.pub{display:grid;gap:.3rem;padding-block:1.1rem;border-bottom:1px solid var(--rule)}
+.pub .t{font-weight:600;line-height:1.35}
+.pub .t a{color:var(--ink);text-decoration:none}
+.pub .t a:hover{color:var(--accent)}
+pre{background:var(--card);border:1px solid var(--rule);padding:1rem;overflow-x:auto;font:.78rem/1.5 var(--mono)}
+nav{display:flex;gap:1rem;font:500 .88rem var(--sans);margin-bottom:2rem}
+nav a{text-decoration:none}
+details{margin-top:2.4rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lede{font-size:1.08rem;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font:.9rem/1.45 var(--sans)}
+.tw{overflow-x:auto}
+td,th{text-align:left;vertical-align:top;padding:.45rem .6rem .45rem 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted)}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+ul.rel{padding-left:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="https://zhixudu.github.io/">&larr; Zhixu Du</a><a href="https://zhixudu.github.io/projects/rolm/">ROLM paper page</a></nav>
+<div class="head"><div><span class="venue">Preprint</span></div>
+<h1>How Often a Looped Model Needs Full KV Reads</h1>
+<p class="lede">How often does a looped model need to re-read its full KV cache during decoding?</p></div>
+<h2>Answer</h2>
+<p>Du et al. (2026) vary the loops at which ROLM reads the whole context on Huginn-0125 with 32 loops and measure the KL divergence of the next-token distribution from exact attention, in units of 10⁻³, over 1,958 development tokens. One read, at loop 1, leaves a divergence of 147 at 9% of the traffic of exact attention. Two reads, at loops 1 and 8, leave 2.69 at 12%. Three reads, at loops 1, 8, and 16, leave 0.37 at 15%. Four reads, at loops 1, 6, 12, and 18, leave 0.16 at 18%. The number of reads trades speed for accuracy, and most of the gain comes with the first three.</p><p>Placement matters at equal cost. With three reads, loops 1, 10, and 20 give 0.34, within the standard error of loops 1, 8, and 16, while loops 1, 4, and 13 give 0.62 and loops 1, 2, and 18 give 1.39. Reads that come too early are spent before the query has settled. The final hidden-state error tells the same story: 16.7% with one read, 3.5% with two, 2.2% with three, and 1.9% with four, while 16-bit rounding alone causes 1.1%.</p><p>Exact attention with fewer loops is the natural comparison. With 10 loops it leaves a divergence of 4.39 at 31% traffic, with 14 loops 0.78 at 44%, and with 20 loops 0.17 at 62%. Exact attention therefore has to run between 14 and 20 loops to come as close to the full 32-loop model as ROLM.</p><p>The rule is to read at the first loop, after a quarter, and after half of the loops. For OLMo-2 this gives reads at loops 1 and 2 for 4 loops, at 1, 2, and 4 for 8 loops, at 1, 4, and 8 for 16 loops, and at 1, 8, and 16 for 32 loops. For the 4 loops of Dory2.0, ROLM reads once, at the first loop, because a second read would raise a 128K step from 53 to 66 ms. The settings were chosen on separate prompts, generated with the RULER code and a different seed, by weighing the divergence from exact attention against the cost of a step.</p>
+<h2>Key numbers</h2>
+<div class="tw"><table><thead><tr><th>Value</th><th>Meaning</th><th>Where in the paper</th></tr></thead><tbody><tr><td>147</td><td>KL (×10⁻³) with one read at loop 1 (9% traffic)</td><td>Section 4.5; Table 13</td></tr><tr><td>0.37</td><td>KL (×10⁻³) with reads at loops 1, 8, 16 (15% traffic)</td><td>Table 13</td></tr><tr><td>1.39</td><td>KL (×10⁻³) with early reads at loops 1, 2, 18</td><td>Table 13</td></tr><tr><td>14 to 20</td><td>Loops exact attention needs to come as close as ROLM</td><td>Appendix F; Table 13</td></tr></tbody></table></div>
+<h2>Setup</h2>
+<p>Huginn-0125, 32 loops, 128 chunks, 64 near tokens, development prompts from five hard RULER tasks (1,958 tokens). KL divergence of the next-token distribution from exact attention (×10⁻³, with standard errors) and relative error of the final hidden state (Tables 4 and 13). Read schedules for OLMo-2 and Dory2.0 from Table 1 and Section 3.3.</p>
+<p class="small">Schedules are tuned on Huginn development prompts; the same relative rule is applied to the other models.</p>
+<h2>Source</h2>
+<p><a href="https://zhixudu.github.io/projects/rolm/">Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models</a>. Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen. Preprint, 2026. Evidence: Section 3.3; Section 4.5; Appendix F; Table 13.</p>
+<div class="links"><span class="soon" title="arXiv link coming soon">arXiv (coming soon)</span> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
+<h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/rolm/attention-reuse-error-read-loop-not-age-query-settling/">Reuse Error Depends on When the Read Happens, Not Its Age</a></li><li><a href="https://zhixudu.github.io/projects/rolm/chunk-count-top-chunk-router-ablation-attention-reuse/">Chunk Count and Top-Chunk Re-Reads in Attention Reuse</a></li><li><a href="https://zhixudu.github.io/projects/rolm/fewer-loops-vs-faster-attention-looped-llm-accuracy/">Fewer Loops vs Cheaper Loops in Looped LLMs</a></li></ul>
+<details><summary>Citation (BibTeX)</summary>
+<pre>@misc{du2026rolm,
+  title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
+  author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
+  year          = {2026},
+  url           = {https://zhixudu.github.io/projects/rolm/}
+}
+</pre>
+</details>
+
+</main>
+</body>
+</html>

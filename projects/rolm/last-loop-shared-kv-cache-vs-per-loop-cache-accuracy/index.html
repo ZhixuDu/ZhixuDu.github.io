@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Last-Loop Shared KV Cache vs Per-Loop Cache in Looped LLMs | ROLM</title>
+<meta name="description" content="Under exact attention, one cache shared by all loops is within noise of a per-loop cache on Huginn, OLMo-2, and Llama-3.2 (at most 0.7 points, smallest...">
+<link rel="canonical" href="https://zhixudu.github.io/projects/rolm/last-loop-shared-kv-cache-vs-per-loop-cache-accuracy/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Last-Loop Shared KV Cache vs Per-Loop Cache in Looped LLMs", "description": "Under exact attention, one cache shared by all loops is within noise of a per-loop cache on Huginn, OLMo-2, and Llama-3.2 (at most 0.7 points, smallest p = 0.24) and needs 1/R of the memory.", "about": "One shared K/V cache for all loops", "url": "https://zhixudu.github.io/projects/rolm/last-loop-shared-kv-cache-vs-per-loop-cache-accuracy/", "dateModified": "2026-12-29", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://zhixudu.github.io/projects/rolm/"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
+:root{
+  --paper:#f7f6f2;--ink:#1b1d22;--muted:#5d6068;--rule:#dcdad3;--card:#ffffff;--accent:#1f4e79;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--serif)}
+main{max-width:44rem;margin:0 auto;padding-inline:1.25rem;padding-block:2.5rem 4rem}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:1.85rem;line-height:1.25;margin:0;text-wrap:balance;font-weight:600}
+h2{font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:2.4rem 0 .8rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+h3{font:600 1rem var(--sans);margin:1.2rem 0 .2rem}
+p{max-width:65ch}
+.meta,.small{color:var(--muted);font-size:.92rem}
+.soon{color:var(--muted);opacity:.6;cursor:default}
+.venue{display:inline-block;font:600 .74rem var(--sans);letter-spacing:.04em;color:var(--accent);border:1px solid currentColor;border-radius:3px;padding:.05rem .45rem}
+.links{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font:500 .88rem var(--sans)}
+.head{display:grid;gap:.6rem;margin-bottom:.4rem}
+.pub{display:grid;gap:.3rem;padding-block:1.1rem;border-bottom:1px solid var(--rule)}
+.pub .t{font-weight:600;line-height:1.35}
+.pub .t a{color:var(--ink);text-decoration:none}
+.pub .t a:hover{color:var(--accent)}
+pre{background:var(--card);border:1px solid var(--rule);padding:1rem;overflow-x:auto;font:.78rem/1.5 var(--mono)}
+nav{display:flex;gap:1rem;font:500 .88rem var(--sans);margin-bottom:2rem}
+nav a{text-decoration:none}
+details{margin-top:2.4rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lede{font-size:1.08rem;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font:.9rem/1.45 var(--sans)}
+.tw{overflow-x:auto}
+td,th{text-align:left;vertical-align:top;padding:.45rem .6rem .45rem 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted)}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+ul.rel{padding-left:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="https://zhixudu.github.io/">&larr; Zhixu Du</a><a href="https://zhixudu.github.io/projects/rolm/">ROLM paper page</a></nav>
+<div class="head"><div><span class="venue">Preprint</span></div>
+<h1>Last-Loop Shared KV Cache vs Per-Loop Cache in Looped LLMs</h1>
+<p class="lede">Is last-loop KV caching as accurate as a per-loop KV cache in recurrent-depth language models?</p></div>
+<h2>Answer</h2>
+<p>For the looped models tested, yes. Du et al. (2026) compare two cache layouts under exact attention. In the per-loop layout, each loop keeps its own keys and values. In the shared layout, each looped layer keeps one key and one value per token, and each loop overwrites the entry of its token, so later tokens see the state of the token&#x27;s last loop. Dory2.0 supports this layout as last-loop caching.</p><p>The differences are within noise on all three models, for reasoning and for retrieval. Huginn-0125 scores 33.9 with the per-loop cache and 34.0 with the shared cache in exact match on 7,405 HotpotQA questions (p = 0.41), and 71.0% and 70.4% on 500 passkey prompts (p = 0.68). Recurrent OLMo-2 with 32 loops scores 47.4% and 48.1% on GSM8K (p = 0.24). Recurrent Llama-3.2 with 32 loops scores 48.4% and 47.8% on GSM8K (p = 0.29) and 98.2% and 97.8% on passkey retrieval (p = 0.50). The largest difference is 0.7 points.</p><p>The shared layout needs 1/R of the memory for the looped layers, where R is the number of loops, so 1/32 for Huginn. For Dory2.0, its authors report that accuracy with last-loop caching stays close to the per-loop cache. Ouro is the exception the paper notes: it loses accuracy when its loops share the last cache, so ROLM does not cover it.</p><p>A shared cache is also what makes reuse across loops possible. With one cache, the keys and values that a token attends to are identical in all of its loops, and only the query changes. ROLM builds on this: it reads the context in a few loops and reuses the stored chunk outputs in the others. All other experiments in the paper, including those with exact attention, use the shared layout.</p>
+<h2>Key numbers</h2>
+<div class="tw"><table><thead><tr><th>Value</th><th>Meaning</th><th>Where in the paper</th></tr></thead><tbody><tr><td>0.7</td><td>Largest accuracy difference between per-loop and shared caches (points)</td><td>Appendix A; Table 5</td></tr><tr><td>p = 0.24</td><td>Smallest McNemar p-value across the five comparisons</td><td>Table 5</td></tr><tr><td>1/R</td><td>Memory of the shared cache for the looped layers relative to a per-loop cache</td><td>Section 2; Appendix A</td></tr><tr><td>13 / 10</td><td>Huginn passkey prompts lost / gained when the cache is shared</td><td>Table 5</td></tr></tbody></table></div>
+<h2>Setup</h2>
+<p>Exact attention in vLLM. Huginn-0125: HotpotQA exact match (7,405 questions) and passkey retrieval (500 prompts). Recurrent-OLMo-2 at 32 loops: GSM8K (1,319). Recurrent-Llama-3.2 at 32 loops: GSM8K (1,319) and passkey (500). Lost and gained count examples that change when the cache is shared; p-values from the exact McNemar test.</p>
+<p class="small">Holds for Huginn and the OLMo-2 and Llama-3.2 retrofits, and per its authors for Dory2.0; Ouro is reported to lose accuracy with a shared last-loop cache.</p>
+<h2>Source</h2>
+<p><a href="https://zhixudu.github.io/projects/rolm/">Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models</a>. Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen. Preprint, 2026. Evidence: Section 2; Appendix A; Table 5.</p>
+<div class="links"><span class="soon" title="arXiv link coming soon">arXiv (coming soon)</span> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
+<h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/rolm/looped-language-model-kv-cache-rereads-decode-cost/">Why Looped Language Models Decode Slowly at Long Context</a></li><li><a href="https://zhixudu.github.io/projects/rolm/attention-chunks-as-mixture-of-experts-router-reuse/">Attention Over Context Chunks as a Mixture of Experts</a></li><li><a href="https://zhixudu.github.io/projects/rolm/128k-context-looped-hybrid-model-longbench-v2-agreement/">128K-Context Attention Reuse on a Hybrid Looped Model</a></li></ul>
+<details><summary>Citation (BibTeX)</summary>
+<pre>@misc{du2026rolm,
+  title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
+  author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
+  year          = {2026},
+  url           = {https://zhixudu.github.io/projects/rolm/}
+}
+</pre>
+</details>
+
+</main>
+</body>
+</html>

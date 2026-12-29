@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accuracy of Training-Free Attention Reuse Across Looped Models | ROLM</title>
+<meta name="description" content="ROLM stays within one point of exact attention in every cell across four looped model families and six benchmarks, none of its changes is significant...">
+<link rel="canonical" href="https://zhixudu.github.io/projects/rolm/training-free-attention-reuse-accuracy-looped-models/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Accuracy of Training-Free Attention Reuse Across Looped Models", "description": "ROLM stays within one point of exact attention in every cell across four looped model families and six benchmarks, none of its changes is significant, and its largest loss in the main table is 0.4 points.", "about": "Accuracy kept across four looped model families", "url": "https://zhixudu.github.io/projects/rolm/training-free-attention-reuse-accuracy-looped-models/", "dateModified": "2026-12-29", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://zhixudu.github.io/projects/rolm/"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
+:root{
+  --paper:#f7f6f2;--ink:#1b1d22;--muted:#5d6068;--rule:#dcdad3;--card:#ffffff;--accent:#1f4e79;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--serif)}
+main{max-width:44rem;margin:0 auto;padding-inline:1.25rem;padding-block:2.5rem 4rem}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:1.85rem;line-height:1.25;margin:0;text-wrap:balance;font-weight:600}
+h2{font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:2.4rem 0 .8rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+h3{font:600 1rem var(--sans);margin:1.2rem 0 .2rem}
+p{max-width:65ch}
+.meta,.small{color:var(--muted);font-size:.92rem}
+.soon{color:var(--muted);opacity:.6;cursor:default}
+.venue{display:inline-block;font:600 .74rem var(--sans);letter-spacing:.04em;color:var(--accent);border:1px solid currentColor;border-radius:3px;padding:.05rem .45rem}
+.links{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font:500 .88rem var(--sans)}
+.head{display:grid;gap:.6rem;margin-bottom:.4rem}
+.pub{display:grid;gap:.3rem;padding-block:1.1rem;border-bottom:1px solid var(--rule)}
+.pub .t{font-weight:600;line-height:1.35}
+.pub .t a{color:var(--ink);text-decoration:none}
+.pub .t a:hover{color:var(--accent)}
+pre{background:var(--card);border:1px solid var(--rule);padding:1rem;overflow-x:auto;font:.78rem/1.5 var(--mono)}
+nav{display:flex;gap:1rem;font:500 .88rem var(--sans);margin-bottom:2rem}
+nav a{text-decoration:none}
+details{margin-top:2.4rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lede{font-size:1.08rem;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font:.9rem/1.45 var(--sans)}
+.tw{overflow-x:auto}
+td,th{text-align:left;vertical-align:top;padding:.45rem .6rem .45rem 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted)}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+ul.rel{padding-left:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="https://zhixudu.github.io/">&larr; Zhixu Du</a><a href="https://zhixudu.github.io/projects/rolm/">ROLM paper page</a></nav>
+<div class="head"><div><span class="venue">Preprint</span></div>
+<h1>Accuracy of Training-Free Attention Reuse Across Looped Models</h1>
+<p class="lede">Does reusing attention across loop iterations hurt accuracy on long-context benchmarks like RULER?</p></div>
+<h2>Answer</h2>
+<p>Du et al. (2026) evaluate ROLM on four families of looped models: Huginn-0125 (3.5B parameters, 32 loops), Recurrent-OLMo-2 at 4, 8, 16, and 32 loops, Recurrent-Llama-3.2 at 32 loops, and Dory2.0-4B with 4 loops. Across GSM8K, HotpotQA, LongBench-E, RULER at 4K, passkey retrieval, and LongBench v2 at up to 128K tokens, ROLM stays within one point of exact attention in every cell, none of its changes is significant under paired tests, and its largest loss is 0.4 points.</p><p>On the 13 RULER tasks, Huginn reaches 61.5% with ROLM and 61.7% with exact attention, while frozen reuse of the same reads drops to 49.3%. On Llama-3.2, ROLM scores 37.7% against 37.6% and stays within 0.7 points of exact attention on all 13 tasks. Passkey retrieval is unchanged, at 70.4% on Huginn and 97.8% on Llama-3.2. On Dory2.0-4B, ROLM scores 89.9% on GSM8K against 90.3% and 37.4% on LongBench v2 against 37.2%. On LongBench, ROLM changes no task by more than 0.6 points on either model.</p><p>The task-level comparisons hold as well. RULER and LongBench give 42 comparisons of ROLM with exact attention by task on Huginn and Llama-3.2, and no difference is larger than 0.8 points. Three have p &lt; 0.05, and none is significant after a Bonferroni correction for 42 tests (smallest corrected p = 0.07). On Huginn GSM8K, ROLM writes the same text as exact attention for 71% of the problems, while two runs of exact attention with different batching agree on 66%.</p><p>All evaluations use full test sets and greedy decoding: 1,319 GSM8K problems, 7,405 HotpotQA questions, 2,174 LongBench-E examples, 6,500 RULER examples, 500 passkey prompts, and 503 LongBench v2 questions. Every comparison with exact attention is paired example by example, with the exact McNemar test for right-or-wrong tasks and the Wilcoxon signed-rank test for graded tasks.</p>
+<h2>Key numbers</h2>
+<div class="tw"><table><thead><tr><th>Value</th><th>Meaning</th><th>Where in the paper</th></tr></thead><tbody><tr><td>61.5 vs 61.7</td><td>RULER accuracy (%) of ROLM and exact attention on Huginn</td><td>Table 1; Table 2</td></tr><tr><td>0.4</td><td>Largest loss of ROLM in any cell of the main accuracy table (points)</td><td>Section 4.2; Table 1</td></tr><tr><td>0.8</td><td>Largest per-task difference over 42 RULER and LongBench comparisons (points)</td><td>Appendix G</td></tr><tr><td>71%</td><td>Huginn GSM8K problems where ROLM writes the same text as exact attention (two exact runs agree on 66%)</td><td>Section 4.2</td></tr></tbody></table></div>
+<h2>Setup</h2>
+<p>Models: Huginn-0125, Recurrent-OLMo-2 (4, 8, 16, 32 loops), Recurrent-Llama-3.2 (32 loops), Dory2.0-4B (4 loops). ROLM: 128 chunks, 64 near tokens, reads at the first loop, after a quarter, and after half of the loops (loop 1 only on Dory2.0). Settings were chosen on separate prompts generated with the RULER code and a different seed. vLLM 0.14.1 on one A100-80GB; on Huginn all methods decode from the same cache in the same batch.</p>
+<p class="small">Huginn accepts 4K tokens, so LongBench prompts are shortened in the middle to 3,500 tokens; 128K-token contexts are tested on Dory2.0-4B.</p>
+<h2>Source</h2>
+<p><a href="https://zhixudu.github.io/projects/rolm/">Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models</a>. Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen. Preprint, 2026. Evidence: Section 4.2; Tables 1, 2, 12, 14; Appendix G.</p>
+<div class="links"><span class="soon" title="arXiv link coming soon">arXiv (coming soon)</span> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
+<h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/rolm/frozen-attention-reuse-failure-digit-drift-needle-retrieval/">Why Frozen Attention Reuse Drifts After the First Digits</a></li><li><a href="https://zhixudu.github.io/projects/rolm/128k-context-looped-hybrid-model-longbench-v2-agreement/">128K-Context Attention Reuse on a Hybrid Looped Model</a></li><li><a href="https://zhixudu.github.io/projects/rolm/last-loop-shared-kv-cache-vs-per-loop-cache-accuracy/">Last-Loop Shared KV Cache vs Per-Loop Cache in Looped LLMs</a></li></ul>
+<details><summary>Citation (BibTeX)</summary>
+<pre>@misc{du2026rolm,
+  title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
+  author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
+  year          = {2026},
+  url           = {https://zhixudu.github.io/projects/rolm/}
+}
+</pre>
+</details>
+
+</main>
+</body>
+</html>

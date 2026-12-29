@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reuse Error Depends on When the Read Happens, Not Its Age | ROLM</title>
+<meta name="description" content="No. On Huginn the error after a read stays at a level set by the loop of the read: 15% for loop 2, 5.9% for loop 4, 1.6% for loop 8, and 0.2% for loop 16.">
+<link rel="canonical" href="https://zhixudu.github.io/projects/rolm/attention-reuse-error-read-loop-not-age-query-settling/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Reuse Error Depends on When the Read Happens, Not Its Age", "description": "No. On Huginn the error after a read stays at a level set by the loop of the read: 15% for loop 2, 5.9% for loop 4, 1.6% for loop 8, and 0.2% for loop 16.", "about": "Error depends on the loop of the read, not its age", "url": "https://zhixudu.github.io/projects/rolm/attention-reuse-error-read-loop-not-age-query-settling/", "dateModified": "2026-12-29", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://zhixudu.github.io/projects/rolm/"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
+:root{
+  --paper:#f7f6f2;--ink:#1b1d22;--muted:#5d6068;--rule:#dcdad3;--card:#ffffff;--accent:#1f4e79;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--serif)}
+main{max-width:44rem;margin:0 auto;padding-inline:1.25rem;padding-block:2.5rem 4rem}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:1.85rem;line-height:1.25;margin:0;text-wrap:balance;font-weight:600}
+h2{font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:2.4rem 0 .8rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+h3{font:600 1rem var(--sans);margin:1.2rem 0 .2rem}
+p{max-width:65ch}
+.meta,.small{color:var(--muted);font-size:.92rem}
+.soon{color:var(--muted);opacity:.6;cursor:default}
+.venue{display:inline-block;font:600 .74rem var(--sans);letter-spacing:.04em;color:var(--accent);border:1px solid currentColor;border-radius:3px;padding:.05rem .45rem}
+.links{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font:500 .88rem var(--sans)}
+.head{display:grid;gap:.6rem;margin-bottom:.4rem}
+.pub{display:grid;gap:.3rem;padding-block:1.1rem;border-bottom:1px solid var(--rule)}
+.pub .t{font-weight:600;line-height:1.35}
+.pub .t a{color:var(--ink);text-decoration:none}
+.pub .t a:hover{color:var(--accent)}
+pre{background:var(--card);border:1px solid var(--rule);padding:1rem;overflow-x:auto;font:.78rem/1.5 var(--mono)}
+nav{display:flex;gap:1rem;font:500 .88rem var(--sans);margin-bottom:2rem}
+nav a{text-decoration:none}
+details{margin-top:2.4rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lede{font-size:1.08rem;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font:.9rem/1.45 var(--sans)}
+.tw{overflow-x:auto}
+td,th{text-align:left;vertical-align:top;padding:.45rem .6rem .45rem 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted)}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+ul.rel{padding-left:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="https://zhixudu.github.io/">&larr; Zhixu Du</a><a href="https://zhixudu.github.io/projects/rolm/">ROLM paper page</a></nav>
+<div class="head"><div><span class="venue">Preprint</span></div>
+<h1>Reuse Error Depends on When the Read Happens, Not Its Age</h1>
+<p class="lede">Does the error of reusing an attention read grow with how many loops ago it was made?</p></div>
+<h2>Answer</h2>
+<p>No. Du et al. (2026) measure the relative error of the attention output on Huginn-0125 after one read of the context at loop 2, 4, 8, or 16, with 128 chunks and the rest of the model under exact attention. The error does not grow with the number of loops since the read. It stays at a level set by the loop at which the read was made: 15% in all loops that follow a read at loop 2, 5.9% after a read at loop 4, 1.6% after loop 8, and 0.2% after loop 16.</p><p>Up to loop 12, a read made one loop later leaves 27% to 28% less error, with frozen reuse and with any number of chunks. The cause is that the query of a token settles: on Huginn it moves by 19% of its length between loops 5 and 8 and by less than 2% between loops 13 and 20. That looped models approach a fixed point was known; the paper shows that this decides where a read is worth its cost. An early read is never good enough for the late loops, and a read after the query has settled is wasted.</p><p>This sets the read schedule of ROLM: at the first loop, after a quarter, and after half of the loops, so loops 1, 8, and 16 for 32 loops. Between two reads, the token keeps looping on the stored outputs and its query settles, so the next read removes most of the error that is left. Running all of Huginn this way, one read leaves an error of 17% in the final hidden state, two reads 3.5%, three reads 2.2%, and four 1.9%, while rounding in 16-bit arithmetic alone causes 1.1%.</p><p>Schedules that read too early do worse at the same cost. At 15% of exact attention&#x27;s traffic, reads at loops 1, 2, and 18 leave a next-token KL divergence of 1.39 ×10⁻³ from exact attention, reads at loops 1, 4, and 13 leave 0.62 ×10⁻³, and reads at loops 1, 8, and 16 leave 0.37 ×10⁻³.</p>
+<h2>Key numbers</h2>
+<div class="tw"><table><thead><tr><th>Value</th><th>Meaning</th><th>Where in the paper</th></tr></thead><tbody><tr><td>15% / 5.9% / 1.6% / 0.2%</td><td>Output error after a read at loop 2 / 4 / 8 / 16</td><td>Section 3.3; Figure 3b</td></tr><tr><td>27% to 28%</td><td>Less error per loop of delay of the read, up to loop 12</td><td>Section 3.3; Figure 3c</td></tr><tr><td>19% vs &lt; 2%</td><td>Query movement between loops 5 and 8 vs between loops 13 and 20</td><td>Section 2</td></tr><tr><td>2.2%</td><td>Final hidden-state error with three reads (16-bit rounding alone: 1.1%)</td><td>Section 3.3; Table 4</td></tr></tbody></table></div>
+<h2>Setup</h2>
+<p>Huginn-0125, 32 loops, all 500 passkey prompts, all looped layers and heads, 256 near tokens, top chunk not read again, measured under exact attention (Figure 3b-c). Hidden-state errors and KL divergences: 1,958 tokens of development prompts from five hard RULER tasks (Tables 4 and 13).</p>
+<p class="small">Query settling and error levels are measured on Huginn; the other models use the same relative schedule.</p>
+<h2>Source</h2>
+<p><a href="https://zhixudu.github.io/projects/rolm/">Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models</a>. Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen. Preprint, 2026. Evidence: Section 2; Section 3.3; Figure 3b-c.</p>
+<div class="links"><span class="soon" title="arXiv link coming soon">arXiv (coming soon)</span> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
+<h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/rolm/full-kv-read-schedule-looped-decoding-ablation/">How Often a Looped Model Needs Full KV Reads</a></li><li><a href="https://zhixudu.github.io/projects/rolm/first-order-log-sum-exp-attention-error-bound/">Error Bound for First-Order Log-Sum-Exp Attention Reuse</a></li><li><a href="https://zhixudu.github.io/projects/rolm/looped-language-model-kv-cache-rereads-decode-cost/">Why Looped Language Models Decode Slowly at Long Context</a></li></ul>
+<details><summary>Citation (BibTeX)</summary>
+<pre>@misc{du2026rolm,
+  title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
+  author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
+  year          = {2026},
+  url           = {https://zhixudu.github.io/projects/rolm/}
+}
+</pre>
+</details>
+
+</main>
+</body>
+</html>

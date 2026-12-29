@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why Looped Language Models Decode Slowly at Long Context | ROLM</title>
+<meta name="description" content="Every loop re-reads the whole K/V cache. For Huginn with 32 loops at a 4K context, that is 10.8 GB per token and 82% of a 64-request decode step.">
+<link rel="canonical" href="https://zhixudu.github.io/projects/rolm/looped-language-model-kv-cache-rereads-decode-cost/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Why Looped Language Models Decode Slowly at Long Context", "description": "Every loop re-reads the whole K/V cache. For Huginn with 32 loops at a 4K context, that is 10.8 GB per token and 82% of a 64-request decode step.", "about": "K/V cache re-reads dominate looped decoding", "url": "https://zhixudu.github.io/projects/rolm/looped-language-model-kv-cache-rereads-decode-cost/", "dateModified": "2026-12-29", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://zhixudu.github.io/projects/rolm/"}}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+/* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
+:root{
+  --paper:#f7f6f2;--ink:#1b1d22;--muted:#5d6068;--rule:#dcdad3;--card:#ffffff;--accent:#1f4e79;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#15171b;--ink:#e7e6e1;--muted:#a3a5ab;--rule:#2b2e34;--card:#1c1f24;--accent:#8fb8e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.65 var(--serif)}
+main{max-width:44rem;margin:0 auto;padding-inline:1.25rem;padding-block:2.5rem 4rem}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1{font-size:1.85rem;line-height:1.25;margin:0;text-wrap:balance;font-weight:600}
+h2{font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:2.4rem 0 .8rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+h3{font:600 1rem var(--sans);margin:1.2rem 0 .2rem}
+p{max-width:65ch}
+.meta,.small{color:var(--muted);font-size:.92rem}
+.soon{color:var(--muted);opacity:.6;cursor:default}
+.venue{display:inline-block;font:600 .74rem var(--sans);letter-spacing:.04em;color:var(--accent);border:1px solid currentColor;border-radius:3px;padding:.05rem .45rem}
+.links{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font:500 .88rem var(--sans)}
+.head{display:grid;gap:.6rem;margin-bottom:.4rem}
+.pub{display:grid;gap:.3rem;padding-block:1.1rem;border-bottom:1px solid var(--rule)}
+.pub .t{font-weight:600;line-height:1.35}
+.pub .t a{color:var(--ink);text-decoration:none}
+.pub .t a:hover{color:var(--accent)}
+pre{background:var(--card);border:1px solid var(--rule);padding:1rem;overflow-x:auto;font:.78rem/1.5 var(--mono)}
+nav{display:flex;gap:1rem;font:500 .88rem var(--sans);margin-bottom:2rem}
+nav a{text-decoration:none}
+details{margin-top:2.4rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font:600 .78rem var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lede{font-size:1.08rem;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font:.9rem/1.45 var(--sans)}
+.tw{overflow-x:auto}
+td,th{text-align:left;vertical-align:top;padding:.45rem .6rem .45rem 0;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted)}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+ul.rel{padding-left:1.1rem}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="https://zhixudu.github.io/">&larr; Zhixu Du</a><a href="https://zhixudu.github.io/projects/rolm/">ROLM paper page</a></nav>
+<div class="head"><div><span class="venue">Preprint</span></div>
+<h1>Why Looped Language Models Decode Slowly at Long Context</h1>
+<p class="lede">Why is decoding slow for looped language models at long context?</p></div>
+<h2>Answer</h2>
+<p>Looped language models decode slowly at long context because every loop attends to the context, so every loop reads the whole key-value (K/V) cache again. Du et al. (2026) quantify this for Huginn-0125, which runs a 4-layer block 32 times per token with 55 heads of dimension 96 in 16-bit precision. Generating one token at context length N reads R·L·N keys and as many values per head, where R is the number of loops and L the number of looped layers. For Huginn this comes to 10.8 GB at N = 4,000.</p><p>Each cached element is used by a single query, about one floating-point operation per byte, so the time of these reads is set by memory bandwidth and not by compute. On an A100 with 64 concurrent requests, the K/V reads take 54% of a decode step at 1K context, 71% at 2K, and 82% at 3.7K, which is 488 of the 595 ms step. Everything else, including all feed-forward layers, takes 107 ms. The share grows with the context and the batch.</p><p>The reads look redundant. While a token loops, the keys and values of all earlier tokens stay fixed in a cache shared by the loops, and only the query changes. On Huginn the query moves by 19% of its length between loops 5 and 8 and by less than 2% between loops 13 and 20, so the later loops read the same 338 MB of cache again and again for almost the same answer. The loops still matter: with 10 instead of 32 loops, Huginn loses 30 points on RULER variable tracking.</p><p>This is the cost that ROLM (Read Once, Loop Many) removes. It keeps all 32 loops, reads the whole context in three of them, and moves 15% of the bytes of exact attention, which cuts the 64-request step at 3.7K context from 595 to 180 ms. With ROLM, attention takes 73 of the 180 ms, 15% of the 488 ms that exact attention spends.</p>
+<h2>Key numbers</h2>
+<div class="tw"><table><thead><tr><th>Value</th><th>Meaning</th><th>Where in the paper</th></tr></thead><tbody><tr><td>10.8 GB</td><td>K/V bytes Huginn reads to generate one token at a 4,000-token context with 32 loops</td><td>Section 2</td></tr><tr><td>82%</td><td>Share of a 64-request decode step spent on K/V reads at 3.7K context (488 of 595 ms)</td><td>Section 2; Figure 1</td></tr><tr><td>107 ms</td><td>Time of everything else in that step, including all feed-forward layers</td><td>Section 2; Appendix D</td></tr><tr><td>15%</td><td>Share of exact attention&#x27;s bytes and time that attention takes with ROLM (73 of 488 ms)</td><td>Section 1; Appendix D</td></tr></tbody></table></div>
+<h2>Setup</h2>
+<p>Model: Huginn-0125 (3.5B parameters, a 4-layer looped block run 32 times, 55 heads of dimension 96, 16-bit). Serving: vLLM 0.14.1 on one A100-80GB, 64 concurrent requests, compiled CUDA graphs, vLLM&#x27;s FlashAttention kernels for exact attention, one K/V cache shared by all loops. The share of K/V reads is the time of one full read, measured alone, times the 128 reads of a step.</p>
+<p class="small">Measured on Huginn with a shared last-loop K/V cache at contexts up to 3.7K tokens; the share grows with context length and batch size.</p>
+<h2>Source</h2>
+<p><a href="https://zhixudu.github.io/projects/rolm/">Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models</a>. Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen. Preprint, 2026. Evidence: Section 2; Figure 1; Appendix D.</p>
+<div class="links"><span class="soon" title="arXiv link coming soon">arXiv (coming soon)</span> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
+<h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/rolm/attention-chunks-as-mixture-of-experts-router-reuse/">Attention Over Context Chunks as a Mixture of Experts</a></li><li><a href="https://zhixudu.github.io/projects/rolm/looped-model-long-context-decode-speedup-vllm/">Decode Speedup for Looped Models in vLLM</a></li><li><a href="https://zhixudu.github.io/projects/rolm/looped-llm-cost-per-extra-loop-decode-latency/">Decode Cost of Each Extra Loop in a Looped LLM</a></li></ul>
+<details><summary>Citation (BibTeX)</summary>
+<pre>@misc{du2026rolm,
+  title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
+  author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
+  year          = {2026},
+  url           = {https://zhixudu.github.io/projects/rolm/}
+}
+</pre>
+</details>
+
+</main>
+</body>
+</html>

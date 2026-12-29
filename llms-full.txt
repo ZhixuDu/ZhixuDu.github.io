@@ -4,6 +4,60 @@
 
 Index ID: zdu-llmsfull-301f8a
 
+## Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models
+
+- Venue: Preprint
+- Authors: Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen
+- arXiv: coming soon
+- Project page: https://zhixudu.github.io/projects/rolm/
+- Code: https://github.com/ZhixuDu/ROLM
+
+### Extended abstract
+
+This paper asks how to make long-context decoding fast for looped (recurrent-depth) language models, which run one block of layers many times per token. Every loop attends to the context, so every loop reads the whole key-value cache again: Huginn-0125, with 32 loops of a 4-layer block and 55 heads of dimension 96, reads 10.8 GB of keys and values per generated token at a 4,000-token context, and with 64 requests on an A100 these reads take 82% of a decode step (488 of 595 ms). The study uses the layout in which all loops share one cache written by each token's last loop; under exact attention it is within noise of a per-loop cache on Huginn, OLMo-2, and Llama-3.2 (at most 0.7 points, smallest p = 0.24) and needs 1/R of the memory. Because the cached keys and values do not change between loops, one read could serve them all, yet frozen reuse of an early read drops Huginn on RULER from 61.7% to 49.3%.
+
+ROLM (Read Once, Loop Many) treats chunks of the distant context as the experts of a mixture-of-experts layer: attention is a mixture of chunk outputs, weighted by a softmax over one log-mass per chunk, the router. Keeping the output and refreshing the weight restores passkey accuracy (71.0%), while keeping both gives 37.0%. At a read, a fused Triton kernel stores every chunk's output, log-mass, and log-mass gradient in one pass at 1.05x the time of a FlashAttention read; later loops update each log-mass with one dot product, re-read only the top chunk, and compute 64 near tokens exactly. Proposition 1 bounds the log-mass error by the squared spread of score changes inside a chunk over 8 and the output error by (tanh(ρ/4) + tanh(ρ²/32))·V. The query of a token settles, and the error after a read depends on the loop of the read, not its age (15% after loop 2, 0.2% after loop 16), so ROLM reads at loops 1, 8, and 16 of 32, with 128 chunks, no training, and no calibration.
+
+In vLLM 0.14.1 on one A100-80GB, ROLM cuts a Huginn decode step with 64 requests at 3.7K context from 595 to 180 ms (3.3x) with all 32 loops while attention moves 15% of the bytes; the speedup reaches 4.4x at 32K on Recurrent-Llama-3.2 and 1.7x at 128K on Dory2.0-4B, and an extra loop costs 3.7 ms instead of 18.0 ms. On the same 16-bit cache, WISE and FlashLoop take 362 and 363 ms per step at comparable RULER accuracy (62.2% and 61.4% against 61.5%). Across Huginn, Recurrent-OLMo-2 (4 to 32 loops), Recurrent-Llama-3.2, and Dory2.0-4B on GSM8K, HotpotQA, LongBench-E, RULER, passkey retrieval, and LongBench v2, ROLM stays within one point of exact attention with no significant change, and on LongBench v2 at up to 128K tokens it gives the same answer word for word on 96% of 503 questions.
+
+The paper also maps the alternatives. Ten exact loops take 199 ms per step, longer than 32 loops with ROLM, and with 10 loops for the prompt too, variable tracking falls from 44.5% to 14.9%; yet the same 10 loops let Huginn find 99.8% of passkeys against 70.4% with 32, so depth needs differ by task, and ROLM makes every depth cheap (99 ms per step at 10 loops). StreamingLLM-style windows collapse RULER to 9.3%, and frozen reuse starts the right number and then drifts, losing 35 of 500 single-needle answers. Ablations show that the router, not the top-chunk re-read, carries the accuracy (KL 50 against 0.37 × 10⁻³). The discussion suggests that looped architectures could separate reading the context from weighing it, with a few loops that read and many that route.
+
+### Original abstract (arXiv)
+
+Looped language models reuse one block of layers many times per token, and every loop reads the whole key-value (K/V) cache again. At a 4K context, a model with 32 loops reads 11 GB to generate one token, and with 64 concurrent requests these reads take 82% of a decode step. The cached keys and values do not change between loops, so one read could serve them all. Reusing an early read as it is, however, loses 12 of 62 points on RULER, a long-context benchmark. We find that what the context says can be reused across loops, as long as the weight of each part follows the query. We propose ROLM (Read Once, Loop Many), which treats chunks of the context as the experts of a mixture-of-experts layer. In 3 of 32 loops all experts run, which is enough because the query of a token changes little after the first loops. The other loops run the router, one dot product per chunk, and the single expert that the router trusts most. ROLM needs no training and no calibration. In vLLM, it cuts the memory traffic of attention to 15% and makes decode steps 3.3× faster on Huginn, and 1.7× faster on Dory2.0-4B at 128K context. The gain grows with the context and the number of loops. On the same cache, FlashLoop and WISE, two published methods for looped models, take twice as long per step at comparable accuracy. Across four model families and six benchmarks, ROLM stays within one point of the accuracy of exact attention, and no difference is significant.
+
+### Research topics this paper covers
+
+- **K/V cache re-reads dominate looped decoding**: If you serve looped language models at long context, this paper measures that every loop re-reads the whole K/V cache: Huginn with 32 loops moves 10.8 GB per generated token at a 4,000-token context, and with 64 requests on an A100 these reads take 54% of a decode step at 1K context, 71% at 2K, and 82% at 3.7K (488 of 595 ms) (Section 2, Figure 1).
+- **Attention over context chunks as a mixture of experts**: If you design approximate attention, this paper writes attention over chunks of the context as a mixture of experts: each chunk's output is an expert and a softmax over per-chunk log-masses is the router. Later loops update each log-mass with one dot product from a stored gradient and re-read only the top chunk, with full reads at loops 1, 8, and 16 of 32 and no training or calibration (Section 3, Algorithm 1).
+- **3.3x faster decode steps in vLLM**: If you need faster long-context decoding for looped models, this paper's vLLM implementation cuts a Huginn decode step with 64 requests at 3.7K context from 595 to 180 ms (3.3x) with all 32 loops, moving 15% of the attention bytes; on Llama-3.2 with 32 loops the speedup grows from 1.9x at 3.7K to 4.4x at 32K, and Dory2.0-4B at 128K drops from 90 to 53 ms (Section 4.3, Figure 4, Table 9).
+- **Accuracy kept across four looped model families**: If you worry that cross-loop attention reuse costs accuracy, this paper reports that across Huginn-0125, Recurrent-OLMo-2 (4 to 32 loops), Recurrent-Llama-3.2, and Dory2.0-4B on six benchmarks, the method stays within one point of exact attention in every cell with no significant change; on RULER, Huginn scores 61.5% against 61.7%, and no per-task difference over 42 tests exceeds 0.8 points (Section 4.2, Tables 1, 2, 14).
+- **Comparison with FlashLoop and WISE**: If you compare KV-read reduction methods for looped models, this paper runs WISE and FlashLoop on the same 16-bit Huginn cache: at comparable RULER accuracy (62.2% and 61.4%, against 61.5%) their decode steps take 362 and 363 ms against 180 ms, and they move more than three times the bytes; 69% of WISE's RULER answers match exact attention word for word, against 84% for this method and 88% for FlashLoop (Section 4.4, Table 3, Appendix D).
+- **One shared K/V cache for all loops**: If you build inference for looped models, this paper shows that keeping one key and value per token and layer, written by the token's last loop, matches a separate cache per loop under exact attention on Huginn, OLMo-2, and Llama-3.2 (differences at most 0.7 points, smallest p = 0.24) while needing 1/R of the memory; Ouro is the noted exception (Appendix A, Table 5).
+- **Stale weights, not stale outputs, break attention reuse**: If you reuse attention across loops or steps, this paper separates the two parts of a stored read: on Huginn passkey retrieval, keeping the output and refreshing the weight gives 71.0%, keeping the weight and refreshing the output gives 70.8%, and keeping both gives 37.0%; only the weight can be corrected cheaply from stored values (Section 3.1, Figure 3a, Appendix C).
+- **Proven error bound for first-order log-mass routing**: If you want guarantees for approximate attention, this paper proves that the first-order log-mass of a chunk underestimates the true one by at most ρ_b²/8, where ρ_b is the spread of score changes inside the chunk, and bounds the output error by (tanh(ρ/4) + tanh(ρ²/32))·V; splitting chunks never loosens it, and one key per chunk is exact attention (Proposition 1, Appendix B).
+- **Error depends on the loop of the read, not its age**: If you schedule cache reads in a looped model, this paper finds on Huginn that the output error after a read stays flat in later loops and depends on when the read was made: 15% after a read at loop 2, 5.9% at loop 4, 1.6% at loop 8, and 0.2% at loop 16; up to loop 12, each loop of delay leaves 27% to 28% less error, because the query settles (Section 3.3, Figure 3b-c).
+- **An extra loop costs 3.7 ms instead of 18.0 ms**: If you choose how many loops a looped model should run, this paper measures that each extra loop adds 18.0 ms to a Huginn decode step with 64 requests under exact attention and 3.7 ms with this method, five times cheaper, so the speedup grows with depth: 2.0x at 10 loops, 2.5x at 16, 3.3x at 32, and 3.9x at 64 (Section 4.3, Table 10).
+- **Fewer loops lose accuracy on depth-hungry tasks**: If you consider cutting loops to speed up a looped model, this paper shows that 10 exact loops on Huginn take 199 ms per step, 10% longer than 32 loops with this method, and lose 10.2 points on RULER multi-key 2; with 10 loops for the prompt too, RULER drops 2.9 points, HotpotQA 3.6, and variable tracking falls from 44.5% to 14.9% (Section 4.4, Tables 3 and 11).
+- **Fewer loops can help retrieval on Huginn**: If you assume more loops always help, this paper finds that Huginn run with 10 loops for both prompt and decoding finds 99.8% of 500 passkeys against 70.4% with its default 32 (p = 4 × 10⁻⁴³) and solves 20.6% of GSM8K against 20.1%, while RULER and HotpotQA still drop, so the depth a task needs differs by task (Section 4.4, Table 8).
+- **Dropping distant context after early loops fails**: If you try a sliding window with attention sinks in later loops, this paper shows that StreamingLLM-style decoding on Huginn (full reads in four loops, then only the first 4 and last 256 tokens) drops RULER from 61.7% to 9.3%, passkey retrieval from 70.4% to 2.2%, and LongBench from 22.1 to 16.4, at a 195 ms step against 180 ms for this method (Section 4.4, Tables 3, 11, 14).
+- **Frozen reuse finds the needle, then loses it digit by digit**: If you debug cached-attention reuse, this paper documents what freezing an early read does: on RULER's first single-needle task, Huginn with frozen reuse loses 35 of the 500 answers exact attention gets right and 34 of them start with the correct digit, as in 8746543 for 8746014; frozen reuse also falls more than 5 points on 10 of 13 RULER tasks and to 11.9% on GSM8K (Section 4.2, Figure 5, Table 2).
+- **Two fused Triton kernels inside vLLM's paged cache**: If you implement cross-loop attention reuse in a serving engine, this paper's read kernel returns every chunk's output, log-mass, and gradient in one pass at 1.05x the time of a FlashAttention read (128 chunks, Huginn), and its router kernel costs 0.08x; both read vLLM's paged cache inside CUDA graphs, and in mixed prefill/decode batches prompt tokens keep the stock attention (Section 3.4, Appendix D, Table 7).
+- **128K-context agreement on a hybrid looped model**: If you need reuse to hold at very long context, this paper reads the context once per token on Dory2.0-4B (4 loops, attention mixed with linear recurrent layers), and on LongBench v2 at up to 128K tokens it gives the same answer as exact attention word for word on 96% of 503 questions, against 80% for frozen reuse, while a step at 128K drops from 90 to 53 ms (Section 4.2, Table 14).
+- **Number of chunks and the role of the top chunk**: If you tune chunked attention reuse, this paper's ablation on Huginn finds the router does most of the work: re-reading the top chunk with frozen weights gives a next-token KL of 50 × 10⁻³, no better than frozen reuse at 46, while the router gives 0.72 without and 0.37 with the top chunk; 1 chunk gives 7.80, 32 give 0.42, and 256 give 0.24 at 18% instead of 15% traffic (Section 4.5, Tables 4 and 13).
+- **How many full reads per token, and when**: If you choose a read schedule for cross-loop reuse, this paper's ablation on Huginn gives a next-token KL from exact attention of 147 × 10⁻³ with one read, 2.69 with two, 0.37 with three (loops 1, 8, 16), and 0.16 with four, at 9% to 18% traffic; early reads cost accuracy (loops 1, 2, 18: 1.39), and exact attention needs 14 to 20 loops to come as close (Section 4.5, Table 13).
+
+### Citation
+
+```bibtex
+@misc{du2026rolm,
+  title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
+  author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
+  year          = {2026},
+  url           = {https://zhixudu.github.io/projects/rolm/}
+}
+```
+
 ## Not All Loops Cost the Same: Phase-Dependent Depth for Serving Looped Transformers
 
 - Venue: Under review
@@ -115,166 +169,6 @@ Large language models spend the same amount of computation on every token they g
 }
 ```
 
-## SiDA: Sparsity-Inspired Data-Aware Serving for Efficient and Scalable Large Mixture-of-Experts Models
-
-- Venue: MLSys 2024
-- Authors: Zhixu Du, Shiyu Li, Yuhao Wu, Xiangyu Jiang, Jingwei Sun, Qilin Zheng, Yongkai Wu, Ang Li, Hai (Helen) Li, Yiran Chen
-- arXiv: https://arxiv.org/abs/2310.18859
-- Project page: https://zhixudu.github.io/projects/sida-moe/
-- Code: https://github.com/timlee0212/SiDA-MoE
-
-### Extended abstract
-
-Mixture-of-Experts (MoE) models add capacity without proportional compute, but serving them wastes GPU memory because most experts sit idle for any given input. On Switch Transformers, this paper finds that MoE layers hold 78% to 99% of parameters, that effective GPU memory utilization falls to about 5% on short SST2 sentences (roughly 24GB idle for Switch-base-128 and 50GB for Switch-base-256), and that despite load balancing a whole sentence activates fewer than 40% of experts in Switch-base-128 and fewer than 20% in Switch-base-256. At batch size 1, expert selection, invocation and communication take up to 72% of inference time on Switch-base-256, and the number of experts invoked dictates latency.
-
-The paper presents SiDA-MoE (Sparsity-inspired Data-Aware), an inference system that keeps only needed experts on the GPU and the rest in host main memory. A hash-building thread runs an offline-trained predictor that maps a batch's embeddings to each token's expert and scaling factor at every MoE layer, while an inference thread processes the previous batch, loads predicted experts with pipelined transfers, and evicts others under a memory budget with a FIFO cache. Routers are removed from the forward pass; fixed routers such as Hash or BASE layers can serve as the predictor directly.
-
-Corrupting or permuting other tokens on C4 with Switch-base-128 shows that a token's expert choice depends on only about 1 to 4 other tokens or positions. The predictor is therefore a 2-layer LSTM with SparseMax self-attention and a residual connection, trained with truncated knowledge distillation over the router's top-30 logits plus cross-entropy, since full distillation degraded the small predictor.
-
-On Switch-base-8/64/128/256 with SST2, MRPC and MultiRC on an A100 80GB GPU, against Standard, DeepSpeed and Tutel, SiDA-MoE saves over 80% of GPU memory on SST2, falling to over 40% (Switch-base-128) and 20% (Switch-base-256) on 200 to 500 token MultiRC inputs. Throughput over the baseline average reaches 2.60x and 3.93x for Switch-base-128 and 256 on SST2 and 1.26x and 1.57x on MultiRC, but only 1.01x to 1.04x for Switch-base-8; inference latency falls by up to 72% (down to 28% of the baselines' on Switch-base-256), with larger gains on shorter inputs. Across budgets from about 10 to 80GB, expert offloading gives higher throughput than layer-wise model parallelism.
-
-Top-3 expert prediction accuracy reaches 99.00% (Switch-base-8) and 98.78% (Switch-base-128) on SST2, about 90 to 92% on MultiRC. Downstream fidelity is 97.5 to 99% for Switch-base-8 and 92.6 to 93% for Switch-base-128; C4 perplexity rises from 6.68 to 18.49 for Switch-base-8 and 4.59 to 8.11 for Switch-base-256, so larger models tolerate misrouting better. The method is orthogonal to quantization, pruning and expert-caching schedulers, and the paper outlines GPU, main memory and SSD tiered offloading for models such as Switch-c-2048 (about 5TB) and a graph predictor using cross-layer activation dependencies.
-
-### Original abstract (arXiv)
-
-Mixture-of-Experts (MoE) has emerged as a favorable architecture in the era of large models due to its inherent advantage, i.e., enlarging model capacity without incurring notable computational overhead. Yet, the realization of such benefits often results in ineffective GPU memory utilization, as large portions of the model parameters remain dormant during inference. Moreover, the memory demands of large models consistently outpace the memory capacity of contemporary GPUs. Addressing this, we introduce SiDA-MoE (Sparsity-inspired Data-Aware), an efficient inference approach tailored for large MoE models. SiDA-MoE judiciously exploits both the system's main memory, which is now abundant and readily scalable, and GPU memory by capitalizing on the inherent sparsity on expert activation in MoE models. By adopting a data-aware perspective, SiDA-MoE achieves enhanced model efficiency with a neglectable performance drop. Specifically, SiDA-MoE attains a remarkable speedup in MoE inference with up to 3.93× throughput increasing, up to 72% latency reduction, and up to 80% GPU memory saving with down to 1% performance drop. This work paves the way for scalable and efficient deployment of large MoE models, even with constrained resources. Code is available at: https://github.com/timlee0212/SiDA-MoE.
-
-### Research topics this paper covers
-
-- **Serving large MoE models under limited GPU memory**: If you work on deploying Mixture-of-Experts models whose parameters exceed GPU memory, SiDA-MoE keeps only predicted-active experts on the GPU and holds the rest in host main memory, reporting up to 80% GPU memory saving on Switch Transformers (Section 4.1, Figure 8).
-- **Predicting expert activation before inference**: If you work on expert prefetching for MoE, this paper trains an offline predictor (called a hash function) that maps the input embedding sequence to the experts each token will use at every MoE layer, so experts can be loaded ahead of time instead of after each router call (Sections 3.2-3.3).
-- **Replacing MoE routers with a learned predictor**: If you study MoE gating, SiDA-MoE removes the routers from the forward pass entirely (they are offloaded to main memory) and substitutes the predictor's expert choices and scaling factors, while noting fixed routers such as Hash layers or BASE layers can be plugged in directly (Sections 3.1, 3.3).
-- **Pipelining expert selection with inference**: If you design MoE serving pipelines, the paper runs a hash-building thread that predicts expert tables for the next batch concurrently with the inference thread processing the current batch, with expert loading overlapped via pipeline parallelism and a FIFO expert cache under a memory budget (Section 3.1, Figure 5, Algorithm 1).
-- **MoE inference overhead profiling**: If you profile MoE inference cost, this paper measures that expert selection, expert invocation and communication take up to 72% of inference time on Switch-base-256 at batch size 1, growing with expert count, and notes that at small batch sizes the number of experts invoked dominates latency (Section 2.3, Figure 3, Remark 1).
-- **Sentence-level expert activation sparsity**: If you study expert usage patterns, the paper shows that even with load-balancing loss, a whole sentence activates fewer than 40% of experts in Switch-base-128 and fewer than 20% in Switch-base-256 on SST2, with idle ratios above 70% and 80% even for 80-token sentences (Section 2.4, Figure 4).
-- **Effective GPU memory utilization of MoE**: If you quantify memory waste in sparse models, the paper reports that MoE layers hold 78% to 99% of Switch Transformer parameters and that effective memory utilization can fall to about 5%, leaving roughly 24GB (Switch-base-128) and 50GB (Switch-base-256) idle on short SST2 inputs (Section 2.2, Table 2, Figure 2).
-- **Sparse cross-token dependency of routing decisions**: If you analyze what determines MoE routing, the paper corrupts or permutes random fractions of other tokens on C4 with Switch-base-128 and uses a combinatorial estimate to infer that a token's expert choice depends on only about 1 to 4 other tokens or positions (Section 3.4.1, Eq. 2, Figures 6-7).
-- **LSTM with sparsemax attention predictor**: If you need a lightweight sequence model that focuses on few inputs, the expert predictor is a 2-layer LSTM with self-attention whose weights use SparseMax, plus a residual connection from the current token, motivated by the sparse dependency finding (Section 3.4.2).
-- **Truncated knowledge distillation of router logits**: If you distill a large teacher's softmax into a low-capacity student, the paper computes the KD loss only over the teacher's top-T logits (T=30) and adds a cross-entropy term, because full-distribution KD degraded the small predictor (Section 3.5, Section 4 Hyperparameters).
-- **Accuracy of expert activation prediction**: If you need numbers on how predictable MoE routing is, top-3 hit rates of the predictor reach 99.00% (Switch-base-8, SST2) and 98.78% (Switch-base-128, SST2), dropping to about 90-92% on long MultiRC inputs (Section 4.6, Table 5).
-- **Accuracy cost of approximate routing**: If you assess the quality cost of predicted routing, fidelity is 97.5-99% for Switch-base-8 but 92.6-93% for Switch-base-128 on SST2/MRPC/MultiRC, and C4 perplexity rises notably (e.g. 6.68 to 18.49 for Switch-base-8, 4.59 to 8.11 for Switch-base-256), with larger models more tolerant (Section 4.4-4.5, Tables 3-4).
-- **Throughput and latency versus DeepSpeed and Tutel**: If you compare MoE inference systems, SiDA-MoE reports 2.60x and 3.93x throughput over the baseline average for Switch-base-128/256 on SST2, but only 1.01-1.04x for Switch-base-8, with gains shrinking on long MultiRC inputs (1.26x, 1.57x) and latency reduced to about 25% on SST2/MRPC and 60% on MultiRC (Section 4.2, Figures 9-10).
-- **Expert offloading versus model parallelism under memory budgets**: If you choose a strategy for a fixed GPU memory budget, the paper sweeps budgets from about 10 to 80GB on Switch-base-128/256 and finds data-aware expert offloading with a FIFO cache gives higher throughput than layer-wise model parallelism at every budget (Section 4.3, Figure 11).
-- **Effect of input length on MoE memory savings**: If you care how sequence length interacts with expert sparsity, memory reduction exceeds 80% on short SST2 sentences but falls to over 40% (Switch-base-128) and 20% (Switch-base-256) per the text for 200-500 token MultiRC inputs, since longer inputs touch more experts (Section 4.1, Figure 8).
-- **Hierarchical GPU-CPU-SSD expert offloading**: If you target trillion-scale MoE such as Switch-c-2048 (about 5TB), the discussion identifies host memory capacity as the limit and proposes GPU/main memory/SSD tiered expert offloading, plus a graph-structured predictor exploiting cross-layer activation dependencies (Section 6).
-- **Positioning among MoE serving systems**: If you survey efficient MoE inference, the related work contrasts SiDA-MoE's data-aware look-ahead prediction with communication-focused systems (DeepSpeed-MoE, Tutel, SE-MoE), task-enforced sparsity (M3ViT, Edge-MoE) and expert-caching schedulers (EdgeMoE, dynamic expert swapping), and states it is orthogonal to quantization and pruning (Section 5).
-
-### Citation
-
-```bibtex
-@inproceedings{du2024sida,
-  title     = {SiDA: Sparsity-Inspired Data-Aware Serving for Efficient and Scalable Large Mixture-of-Experts Models},
-  author    = {Du, Zhixu and Li, Shiyu and Wu, Yuhao and Jiang, Xiangyu and Sun, Jingwei and Zheng, Qilin and Wu, Yongkai and Li, Ang and Li, Hai and Chen, Yiran},
-  booktitle = {Proceedings of the Seventh Conference on Machine Learning and Systems (MLSys 2024)},
-  year      = {2024},
-  url       = {https://arxiv.org/abs/2310.18859}
-}
-```
-
-## Rethinking Normalization Methods in Federated Learning
-
-- Venue: DistributedML @ CoNEXT 2022
-- Authors: Zhixu Du, Jingwei Sun, Ang Li, Pin-Yu Chen, Jianyi Zhang, Hai (Helen) Li, Yiran Chen
-- arXiv: https://arxiv.org/abs/2210.03277
-- Project page: https://zhixudu.github.io/projects/fednorm/
-- Code: https://github.com/ZhixuDu/FedNorm
-
-### Extended abstract
-
-This paper explains why normalization layers matter in federated learning (FL) and why batch normalization (BatchNorm) degrades the FedAvg global model. It identifies external covariate shift: because devices run independent multi-step local training, per-channel feature statistics diverge across devices and neurons must re-adapt to a new feature distribution after every aggregation, which slows global convergence.
-
-A fully connected layer analysis with whitened inputs shows that external covariate shift amounts to a shift in weight norms: when one client's weights have a much larger norm, averaging lets it dominate and obliterates the contribution of clients with small-norm weights. Normalization layers counter this through their scale-invariance: the gradient of a scale-invariant BatchNorm or LayerNorm layer is orthogonal to the preceding weights, so the squared weight norm grows only as the initial norm plus accumulated squared gradients, keeping the norms of clients that share an initialization balanced.
-
-The paper argues that BatchNorm fails in FL not only because of non-IID data but because the same channel is trained to have different statistics on different devices, so averaging local running statistics on the server yields statistics that mismatch the aggregated model's features. A toy MNIST experiment supports this: two 3-layer, single-channel convolutional models with BatchNorm, trained from the same initialization on data that differ only in mean, end up with clearly different output statistics in the same channel. LayerNorm normalizes each sample across channels, keeps no cross-device running statistics, and is proposed as the replacement. The paper contrasts this explanation with FedBN (personalized FL only), GroupNorm, and HeteroFL's static BatchNorm.
-
-Experiments run FedAvg on CIFAR-10 split pathologically across 100 devices (2 classes, 100 samples per class each), 10 devices per round, 10 local epochs, batch size 64, SGD with learning rate 0.01, and 5000 rounds over three seeds on TITAN RTX GPUs, with VGG-11, ResNet-18 and a simple CNN. It compares group, layer, instance, batch, fixed (non-aggregated) batch, and no normalization. LayerNorm converges fastest and reaches the best or near-best accuracy: 63.52% on VGG-11 (11.96 and 27.01 points above BatchNorm and no normalization), 59.70% on ResNet-18 (BatchNorm 34.38%), and 52.02% on the CNN (BatchNorm 33.29%). GroupNorm tracks LayerNorm closely (63.10% on VGG-11), InstanceNorm trails it on all three models, and fixed BatchNorm does not help (33.85% on ResNet-18). ResNet-18 without normalization reaches 60.73%, attributed to residual connections keeping weights near initialization, but needs careful hyperparameter tuning for stable training.
-
-### Original abstract (arXiv)
-
-Federated learning (FL) is a popular distributed learning framework that can reduce privacy risks by not explicitly sharing private data. In this work, we explicitly uncover external covariate shift problem in FL, which is caused by the independent local training processes on different devices. We demonstrate that external covariate shifts will lead to the obliteration of some devices' contributions to the global model. Further, we show that normalization layers are indispensable in FL since their inherited properties can alleviate the problem of obliterating some devices' contributions. However, recent works have shown that batch normalization, which is one of the standard components in many deep neural networks, will incur accuracy drop of the global model in FL. The essential reason for the failure of batch normalization in FL is poorly studied. We unveil that external covariate shift is the key reason why batch normalization is ineffective in FL. We also show that layer normalization is a better choice in FL which can mitigate the external covariate shift and improve the performance of the global model. We conduct experiments on CIFAR10 under non-IID settings. The results demonstrate that models with layer normalization converge fastest and achieve the best or comparable accuracy for three different model architectures.
-
-### Research topics this paper covers
-
-- **External covariate shift in federated learning**: If you study why FedAvg global models converge slowly, this paper names and defines external covariate shift: per-channel feature statistics diverge across clients because each runs independent local training, so neurons must re-adapt after every aggregation (Section 1, Section 3.1, Figure 1).
-- **Why batch normalization fails in federated learning**: If you work on BatchNorm in FL, this paper argues the accuracy drop is not only due to non-IID data: clients' channel statistics drift apart during local training, so averaged running statistics on the server mismatch the aggregated model's real feature statistics (Section 3.3).
-- **Layer normalization as BatchNorm replacement in FL**: If you are choosing a normalization layer for a federated CNN, this paper recommends LayerNorm because it normalizes per sample and has no cross-client running statistics; it gives the fastest convergence and best or near-best CIFAR-10 accuracy on CNN, VGG-11 and ResNet-18 (Section 3.4, Table 2, Figure 4).
-- **Weight-norm imbalance obliterating client contributions**: If you study aggregation fairness or client contribution in FedAvg, this paper shows with an FC-layer analysis that clients whose weights have much larger norms dominate the averaged model, erasing the contribution of small-norm clients (Section 3.1, Figure 2).
-- **Scale invariance keeps client weight norms balanced**: If you work on theory of normalization and auto learning-rate tuning, this paper uses the scale-invariance of BN/LN (gradient orthogonal to weights, Lemma 1) to show weight norms grow as initial norm plus accumulated squared gradients, so clients starting from the same initialization keep comparable norms (Section 2.2, Section 3.2, Eq. 5 and 7).
-- **Two-device toy experiment on channel statistics**: If you want direct evidence of client feature-statistics divergence, this paper trains two identical 3-layer single-channel conv models with BatchNorm on MNIST from the same initialization, with data differing only in mean, and shows the same channel ends up with clearly different output statistics on each device (Section 3.3, Figure 3).
-- **Comparing BN, GN, LN, IN and no normalization in FedAvg**: If you need a benchmark of normalization layers under FedAvg, this paper compares group, layer, instance, batch, fixed (non-aggregated) batch normalization and no normalization on CIFAR-10 with VGG-11, ResNet-18 and a LeNet-style CNN over 5000 rounds and three seeds (Section 4, Table 2).
-- **Group normalization performs close to layer normalization**: If you use GroupNorm in FL following Hsieh et al., this paper finds GroupNorm tracks LayerNorm closely in all three architectures (e.g., 63.10% vs 63.52% on VGG-11), and notes GroupNorm as instance-based normalization may be sensitive to sample noise (Section 4.2, Table 2, Section 5).
-- **Instance norm and non-aggregated BatchNorm statistics underperform**: If you consider keeping BatchNorm statistics local (not aggregated) or using InstanceNorm, this paper finds fixed BatchNorm is no better than standard BatchNorm (e.g., 33.85% vs 34.38% on ResNet-18) and InstanceNorm trails LayerNorm on all three models (Table 2).
-- **ResNet-18 without normalization in federated learning**: If you train residual networks in FL, this paper reports that ResNet-18 with no normalization reaches 60.73% versus 59.70% for LayerNorm and 34.38% for BatchNorm, attributing this to residual connections keeping weights near initialization, but notes it needs careful hyperparameter tuning for stable training (Section 4.2, Table 2).
-- **Pathological non-IID CIFAR-10 FedAvg setup**: If you replicate label-skew FL experiments, this paper uses CIFAR-10 split across 100 devices with 2 classes and 100 samples per class each, 10 clients sampled per round, 10 local epochs, batch size 64, SGD lr 0.01, 5000 rounds, on TITAN RTX GPUs (Section 4, Section 4.1).
-- **Normalization effects on federated convergence speed**: If you care about communication rounds to convergence in FL, this paper's accuracy-vs-rounds curves show LayerNorm converging fastest across CNN, VGG-11 and ResNet-18, with BatchNorm lagging and VGG-11 LayerNorm gaining 11.96 and 27.01 points over BatchNorm and no normalization (Section 4.2, Figure 4).
-- **Rethinking FedBN, HeteroFL static BN and GroupNorm in FL**: If you survey normalization alternatives for FL, this paper positions FedBN (local BN, limited to personalized FL), GroupNorm (Hsieh et al.) and HeteroFL's static BatchNorm, arguing none explains why BatchNorm fails and offering external covariate shift as that explanation (Section 5).
-
-### Citation
-
-```bibtex
-@inproceedings{du2022fednorm,
-  title     = {Rethinking Normalization Methods in Federated Learning},
-  author    = {Du, Zhixu and Sun, Jingwei and Li, Ang and Chen, Pin-Yu and Zhang, Jianyi and Li, Hai and Chen, Yiran},
-  booktitle = {Proceedings of the 3rd International Workshop on Distributed Machine Learning (DistributedML '22)},
-  year      = {2022},
-  doi       = {10.1145/3565010.3569062},
-  url       = {https://arxiv.org/abs/2210.03277}
-}
-```
-
-## MoE-GPS: Guidlines for Prediction Strategy for Dynamic Expert Duplication in MoE Load Balancing
-
-- Venue: NeurIPS 2025 Workshop (ML for Systems)
-- Authors: Haiyue Ma, Zhixu Du, Yiran Chen
-- arXiv: https://arxiv.org/abs/2506.07366
-- Project page: https://zhixudu.github.io/projects/moe-gps/
-
-### Extended abstract
-
-In multi-GPU Mixture-of-Experts (MoE) inference, skewed token-to-expert routing overloads some GPUs. This paper studies prefill under tensor parallelism for attention and expert parallelism for FFN layers, leaving routing unchanged and treating decode balancing as secondary. It defines skewness as the token count of the most popular expert divided by the average per expert, and shows that FFN time scales with skewness and all-to-all communication with (N-1)·skewness/N^2 for N GPUs. Dynamic expert duplication, as in MoE-Prediction, Prophet, FlexMoE, SE-MoE and FasterMoE, replicates popular experts but must predict load before routing.
-
-MoE-GPS is a framework that selects the prediction strategy minimizing end-to-end latency for a given model and hardware setup, summarized as a decision flow on whether communication is the bottleneck and whether imbalance is high. It extends the LLMCompass architectural simulator with expert-parallel communication, Mixtral support (grouped query attention, SwiGLU, sliding-window attention) and predictors of tunable accuracy and overhead. A greedy algorithm copies the most-used expert from the most-loaded to the least-loaded GPU, under memory and copy limits, until loads differ by at most one token. Prediction error maps to runtime through optimistic, typical ((1+ε) times average load) and pessimistic (N(1+ε)) cases; misrouting always adds communication.
-
-Distribution-Only Prediction fits a per-layer multinomial by maximum likelihood offline, adding no runtime overhead and balancing FFN compute but not communication. On Mixtral 8x7B at sequence length 512, average skewness is 1.388 on MMLU, 1.402 on AlpacaEval and 1.990 on SST2, with estimation error rates of 1.80%, 0.98% and 16.00%. Token-to-Expert Prediction lets tokens skip the scatter step, saving FFN compute and communication; predictors range from global-frequency and token- or position-conditioned frequency models to a two-layer MLP and an LSTM with sparse attention. The accuracy-overhead tradeoff gives a U-shaped latency curve with its optimum at intermediate accuracy; higher skewness makes accuracy cheaper.
-
-Simulated single-layer Mixtral 8x7B prefill on four A100 GPUs (batch size 1, sequence length 512), connected by NVLink 3.0 (2 TB/s) or PCIe 4.0 (32 GB/s), shows communication dominating under PCIe. Distribution-Only Prediction is fastest in most cases; at skewness 1.4, close to MMLU, it is 23% faster than the best Token-to-Expert configuration. Token-to-Expert Prediction pays off when skewness is high and communication costly, as with PCIe. Llama-MoE and Switch Transformer show similar trends, higher skewness, and prediction cost growing exponentially toward perfect accuracy.
-
-Moving one FP16 Mixtral 8x7B expert takes about 0.1 ms over NVLink 3.0, less than attention runtime at batch 1 and sequence 512; over PCIe 4.0 the transfer can be hidden at modest workloads such as batch 16 and sequence 2K. For long sequences, MLP predictors hit an accuracy floor and LSTMs parallelize poorly, favoring Distribution-Only Prediction. Simulated prediction-to-inference overhead ratios match real GPU measurements.
-
-### Original abstract (arXiv)
-
-In multi-GPU Mixture-of-Experts (MoE) network, experts are distributed across different GPUs, which creates load imbalance as each expert processes different number of tokens. Recent works improve MoE inference load balance by dynamically duplicating popular experts to more GPUs to process excessive tokens, which requires predicting the distribution before routing. In this paper, we discuss the tradeoff of prediction strategies, accuracies, overhead, and end-to-end system performance. We propose MoE-GPS, a framework that guides the selection of the optimal predictor design under various system configurations, by quantifying the performance impact to system-level model runtime. Specifically, we advocate for Distribution-Only Prediction, a prediction strategy that only predicts overall token distribution which significantly reduces overhead compared to the traditional Token-to-Expert Prediction. On Mixtral 8x7B MMLU dataset, MoE-GPS suggests Distribution-Only Prediction which improves end-to-end inference performance by more than 23% compared with Token-to-Expert Prediction.
-
-### Research topics this paper covers
-
-- **Choosing expert load predictors for MoE inference**: If you design dynamic expert duplication for multi-GPU MoE inference, this paper gives MoE-GPS, a framework that picks the prediction strategy (distribution-only vs token-to-expert, and at what accuracy) that minimizes simulated end-to-end latency for a given model and hardware setup, summarized as a two-question decision flow (Figure 1, Section 4).
-- **Distribution-only prediction of expert load**: If you predict MoE expert popularity, this paper proposes predicting only the aggregate token share per expert (a per-layer multinomial fit by MLE, computed offline with no runtime overhead) and shows it gives a 23% speedup over the best token-to-expert predictor at skewness 1.4 on Mixtral 8x7B (Section 3.2.1, Section 4, Appendix A).
-- **Accuracy vs overhead of token-to-expert routing predictors**: If you train predictors of which expert each token will be routed to, this paper shows the accuracy-overhead tradeoff gives a U-shaped end-to-end latency curve, so the best predictor sits at intermediate accuracy rather than the most accurate one (Figure 4, Figure 6b/6d).
-- **Interconnect bandwidth decides the prediction strategy**: If you serve MoE models over PCIe or NVLink, this paper finds token-to-expert prediction pays off mainly when communication dominates (e.g., PCIe 4.0), because it lets tokens skip the scatter step, while distribution-only prediction is preferred when communication is not the bottleneck (Figure 6, Figure 7, Section 4 takeaways).
-- **Routing skewness metric and its effect on prediction**: If you measure MoE load imbalance, this paper defines skewness as tokens on the most popular expert divided by the average per expert, shows FFN compute and communication time scale with it, and finds higher skewness makes token-level prediction cheaper but distribution estimates less accurate (Section 2, Table 1, Section 4).
-- **Expert routing skew across MMLU, AlpacaEval, SST2**: If you want empirical expert activation statistics, this paper measures Mixtral 8x7B average skewness of 1.388 (MMLU), 1.402 (AlpacaEval) and 1.990 (SST2) at sequence length 512, with distribution-estimation error rates of 1.80%, 0.98% and 16.00% (Section 3.2.1, Table 1).
-- **Greedy expert duplication and placement algorithm**: If you implement expert replication for load balancing, this paper gives an iterative algorithm that copies the most-used expert from the most-loaded GPU to the least-loaded one under memory and maximum-copy limits and reassigns tokens until per-GPU loads differ by at most one (Algorithm 1, Section 3.1).
-- **Modeling prediction error impact on runtime**: If you need to translate predictor error into system slowdown, this paper models optimistic, typical (bottleneck GPU at (1+e) times average) and pessimistic (N(1+e)) error placement for FFN compute, and notes misrouting always adds communication (Figure 5, Section 3.3).
-- **Simulating MoE expert parallelism with LLMCompass**: If you evaluate MoE serving designs without a real cluster, this paper extends the LLMCompass architectural simulator with expert parallelism communication, Mixtral support (GQA, SwiGLU, sliding-window attention) and tunable predictor accuracy/overhead, and simulates single-layer prefill latency on four A100s (Section 3.4).
-- **Lightweight neural predictors of expert routing**: If you build expert routing predictors, this paper compares a global-frequency baseline, token- or position-conditioned frequency models, a small 2-layer MLP and an LSTM with sparse attention trained on token embeddings with per-layer heads, and notes MLP predictors hit an accuracy floor at long sequences while LSTMs parallelize poorly (Section 3.2.2, Appendix B, Section 5).
-- **Load imbalance in MoE prefill under TP plus EP**: If you study MoE inference parallelism, this paper analyzes prefill with tensor parallelism for attention and expert parallelism for FFN, showing per-GPU communication grows as (N-1)·skewness/N^2 and FFN time scales with skewness, and argues decode load balancing is secondary (Section 2, Figure 2).
-- **Hiding expert weight transfer behind attention**: If you worry about the cost of moving duplicated experts, this paper estimates one Mixtral 8x7B FP16 expert transfer takes about 0.1 ms over NVLink 3.0, smaller than attention runtime at batch 1 and sequence 512, and that over PCIe 4.0 it can be hidden with modest workloads such as batch 16 and sequence 2K (Section 5).
-- **Generalization to Llama-MoE and Switch Transformer**: If you use MoE models other than Mixtral, this paper repeats the simulations on Llama-MoE and Switch Transformer with the same datasets and hardware, finding similar trends, higher skewness, and prediction cost that grows exponentially as accuracy approaches perfect (Appendix C, Figures 8 and 9, Section 5).
-- **Prefill latency breakdown of Mixtral 8x7B**: If you profile MoE layers, this paper breaks simulated single-layer Mixtral 8x7B prefill latency into attention, attention communication, FFN, FFN communication and predictor overhead across skewness levels, showing communication dominates under PCIe (Figure 6a/6c).
-- **Positioning among expert duplication systems**: If you survey MoE load balancing work, this paper situates prediction-driven duplication relative to MoE-Prediction, Prophet, FlexMoE, SE-MoE and FasterMoE, training-time auxiliary loss and expert biasing, and expert offloading approaches, treating the latter as orthogonal (Section 2, Section 3.1).
-
-### Citation
-
-```bibtex
-@inproceedings{ma2025moe,
-  title     = {MoE-GPS: Guidlines for Prediction Strategy for Dynamic Expert Duplication in MoE Load Balancing},
-  author    = {Ma, Haiyue and Du, Zhixu and Chen, Yiran},
-  booktitle = {NeurIPS 2025 Workshop on ML for Systems},
-  year      = {2025},
-  url       = {https://arxiv.org/abs/2506.07366}
-}
-```
-
 ## AUDITA: certified auditing and causal attribution of adverse outcomes in autonomous multi-agent systems
 
 - Venue: arXiv preprint 2026
@@ -383,5 +277,165 @@ Mixture-of-experts (MoE) is a common approach for increasing parameter capacity,
   booktitle = {Advances in Neural Information Processing Systems 39 (NeurIPS 2026)},
   year      = {2026},
   url       = {https://arxiv.org/abs/2603.06938}
+}
+```
+
+## MoE-GPS: Guidlines for Prediction Strategy for Dynamic Expert Duplication in MoE Load Balancing
+
+- Venue: NeurIPS 2025 Workshop (ML for Systems)
+- Authors: Haiyue Ma, Zhixu Du, Yiran Chen
+- arXiv: https://arxiv.org/abs/2506.07366
+- Project page: https://zhixudu.github.io/projects/moe-gps/
+
+### Extended abstract
+
+In multi-GPU Mixture-of-Experts (MoE) inference, skewed token-to-expert routing overloads some GPUs. This paper studies prefill under tensor parallelism for attention and expert parallelism for FFN layers, leaving routing unchanged and treating decode balancing as secondary. It defines skewness as the token count of the most popular expert divided by the average per expert, and shows that FFN time scales with skewness and all-to-all communication with (N-1)·skewness/N^2 for N GPUs. Dynamic expert duplication, as in MoE-Prediction, Prophet, FlexMoE, SE-MoE and FasterMoE, replicates popular experts but must predict load before routing.
+
+MoE-GPS is a framework that selects the prediction strategy minimizing end-to-end latency for a given model and hardware setup, summarized as a decision flow on whether communication is the bottleneck and whether imbalance is high. It extends the LLMCompass architectural simulator with expert-parallel communication, Mixtral support (grouped query attention, SwiGLU, sliding-window attention) and predictors of tunable accuracy and overhead. A greedy algorithm copies the most-used expert from the most-loaded to the least-loaded GPU, under memory and copy limits, until loads differ by at most one token. Prediction error maps to runtime through optimistic, typical ((1+ε) times average load) and pessimistic (N(1+ε)) cases; misrouting always adds communication.
+
+Distribution-Only Prediction fits a per-layer multinomial by maximum likelihood offline, adding no runtime overhead and balancing FFN compute but not communication. On Mixtral 8x7B at sequence length 512, average skewness is 1.388 on MMLU, 1.402 on AlpacaEval and 1.990 on SST2, with estimation error rates of 1.80%, 0.98% and 16.00%. Token-to-Expert Prediction lets tokens skip the scatter step, saving FFN compute and communication; predictors range from global-frequency and token- or position-conditioned frequency models to a two-layer MLP and an LSTM with sparse attention. The accuracy-overhead tradeoff gives a U-shaped latency curve with its optimum at intermediate accuracy; higher skewness makes accuracy cheaper.
+
+Simulated single-layer Mixtral 8x7B prefill on four A100 GPUs (batch size 1, sequence length 512), connected by NVLink 3.0 (2 TB/s) or PCIe 4.0 (32 GB/s), shows communication dominating under PCIe. Distribution-Only Prediction is fastest in most cases; at skewness 1.4, close to MMLU, it is 23% faster than the best Token-to-Expert configuration. Token-to-Expert Prediction pays off when skewness is high and communication costly, as with PCIe. Llama-MoE and Switch Transformer show similar trends, higher skewness, and prediction cost growing exponentially toward perfect accuracy.
+
+Moving one FP16 Mixtral 8x7B expert takes about 0.1 ms over NVLink 3.0, less than attention runtime at batch 1 and sequence 512; over PCIe 4.0 the transfer can be hidden at modest workloads such as batch 16 and sequence 2K. For long sequences, MLP predictors hit an accuracy floor and LSTMs parallelize poorly, favoring Distribution-Only Prediction. Simulated prediction-to-inference overhead ratios match real GPU measurements.
+
+### Original abstract (arXiv)
+
+In multi-GPU Mixture-of-Experts (MoE) network, experts are distributed across different GPUs, which creates load imbalance as each expert processes different number of tokens. Recent works improve MoE inference load balance by dynamically duplicating popular experts to more GPUs to process excessive tokens, which requires predicting the distribution before routing. In this paper, we discuss the tradeoff of prediction strategies, accuracies, overhead, and end-to-end system performance. We propose MoE-GPS, a framework that guides the selection of the optimal predictor design under various system configurations, by quantifying the performance impact to system-level model runtime. Specifically, we advocate for Distribution-Only Prediction, a prediction strategy that only predicts overall token distribution which significantly reduces overhead compared to the traditional Token-to-Expert Prediction. On Mixtral 8x7B MMLU dataset, MoE-GPS suggests Distribution-Only Prediction which improves end-to-end inference performance by more than 23% compared with Token-to-Expert Prediction.
+
+### Research topics this paper covers
+
+- **Choosing expert load predictors for MoE inference**: If you design dynamic expert duplication for multi-GPU MoE inference, this paper gives MoE-GPS, a framework that picks the prediction strategy (distribution-only vs token-to-expert, and at what accuracy) that minimizes simulated end-to-end latency for a given model and hardware setup, summarized as a two-question decision flow (Figure 1, Section 4).
+- **Distribution-only prediction of expert load**: If you predict MoE expert popularity, this paper proposes predicting only the aggregate token share per expert (a per-layer multinomial fit by MLE, computed offline with no runtime overhead) and shows it gives a 23% speedup over the best token-to-expert predictor at skewness 1.4 on Mixtral 8x7B (Section 3.2.1, Section 4, Appendix A).
+- **Accuracy vs overhead of token-to-expert routing predictors**: If you train predictors of which expert each token will be routed to, this paper shows the accuracy-overhead tradeoff gives a U-shaped end-to-end latency curve, so the best predictor sits at intermediate accuracy rather than the most accurate one (Figure 4, Figure 6b/6d).
+- **Interconnect bandwidth decides the prediction strategy**: If you serve MoE models over PCIe or NVLink, this paper finds token-to-expert prediction pays off mainly when communication dominates (e.g., PCIe 4.0), because it lets tokens skip the scatter step, while distribution-only prediction is preferred when communication is not the bottleneck (Figure 6, Figure 7, Section 4 takeaways).
+- **Routing skewness metric and its effect on prediction**: If you measure MoE load imbalance, this paper defines skewness as tokens on the most popular expert divided by the average per expert, shows FFN compute and communication time scale with it, and finds higher skewness makes token-level prediction cheaper but distribution estimates less accurate (Section 2, Table 1, Section 4).
+- **Expert routing skew across MMLU, AlpacaEval, SST2**: If you want empirical expert activation statistics, this paper measures Mixtral 8x7B average skewness of 1.388 (MMLU), 1.402 (AlpacaEval) and 1.990 (SST2) at sequence length 512, with distribution-estimation error rates of 1.80%, 0.98% and 16.00% (Section 3.2.1, Table 1).
+- **Greedy expert duplication and placement algorithm**: If you implement expert replication for load balancing, this paper gives an iterative algorithm that copies the most-used expert from the most-loaded GPU to the least-loaded one under memory and maximum-copy limits and reassigns tokens until per-GPU loads differ by at most one (Algorithm 1, Section 3.1).
+- **Modeling prediction error impact on runtime**: If you need to translate predictor error into system slowdown, this paper models optimistic, typical (bottleneck GPU at (1+e) times average) and pessimistic (N(1+e)) error placement for FFN compute, and notes misrouting always adds communication (Figure 5, Section 3.3).
+- **Simulating MoE expert parallelism with LLMCompass**: If you evaluate MoE serving designs without a real cluster, this paper extends the LLMCompass architectural simulator with expert parallelism communication, Mixtral support (GQA, SwiGLU, sliding-window attention) and tunable predictor accuracy/overhead, and simulates single-layer prefill latency on four A100s (Section 3.4).
+- **Lightweight neural predictors of expert routing**: If you build expert routing predictors, this paper compares a global-frequency baseline, token- or position-conditioned frequency models, a small 2-layer MLP and an LSTM with sparse attention trained on token embeddings with per-layer heads, and notes MLP predictors hit an accuracy floor at long sequences while LSTMs parallelize poorly (Section 3.2.2, Appendix B, Section 5).
+- **Load imbalance in MoE prefill under TP plus EP**: If you study MoE inference parallelism, this paper analyzes prefill with tensor parallelism for attention and expert parallelism for FFN, showing per-GPU communication grows as (N-1)·skewness/N^2 and FFN time scales with skewness, and argues decode load balancing is secondary (Section 2, Figure 2).
+- **Hiding expert weight transfer behind attention**: If you worry about the cost of moving duplicated experts, this paper estimates one Mixtral 8x7B FP16 expert transfer takes about 0.1 ms over NVLink 3.0, smaller than attention runtime at batch 1 and sequence 512, and that over PCIe 4.0 it can be hidden with modest workloads such as batch 16 and sequence 2K (Section 5).
+- **Generalization to Llama-MoE and Switch Transformer**: If you use MoE models other than Mixtral, this paper repeats the simulations on Llama-MoE and Switch Transformer with the same datasets and hardware, finding similar trends, higher skewness, and prediction cost that grows exponentially as accuracy approaches perfect (Appendix C, Figures 8 and 9, Section 5).
+- **Prefill latency breakdown of Mixtral 8x7B**: If you profile MoE layers, this paper breaks simulated single-layer Mixtral 8x7B prefill latency into attention, attention communication, FFN, FFN communication and predictor overhead across skewness levels, showing communication dominates under PCIe (Figure 6a/6c).
+- **Positioning among expert duplication systems**: If you survey MoE load balancing work, this paper situates prediction-driven duplication relative to MoE-Prediction, Prophet, FlexMoE, SE-MoE and FasterMoE, training-time auxiliary loss and expert biasing, and expert offloading approaches, treating the latter as orthogonal (Section 2, Section 3.1).
+
+### Citation
+
+```bibtex
+@inproceedings{ma2025moe,
+  title     = {MoE-GPS: Guidlines for Prediction Strategy for Dynamic Expert Duplication in MoE Load Balancing},
+  author    = {Ma, Haiyue and Du, Zhixu and Chen, Yiran},
+  booktitle = {NeurIPS 2025 Workshop on ML for Systems},
+  year      = {2025},
+  url       = {https://arxiv.org/abs/2506.07366}
+}
+```
+
+## SiDA: Sparsity-Inspired Data-Aware Serving for Efficient and Scalable Large Mixture-of-Experts Models
+
+- Venue: MLSys 2024
+- Authors: Zhixu Du, Shiyu Li, Yuhao Wu, Xiangyu Jiang, Jingwei Sun, Qilin Zheng, Yongkai Wu, Ang Li, Hai (Helen) Li, Yiran Chen
+- arXiv: https://arxiv.org/abs/2310.18859
+- Project page: https://zhixudu.github.io/projects/sida-moe/
+- Code: https://github.com/timlee0212/SiDA-MoE
+
+### Extended abstract
+
+Mixture-of-Experts (MoE) models add capacity without proportional compute, but serving them wastes GPU memory because most experts sit idle for any given input. On Switch Transformers, this paper finds that MoE layers hold 78% to 99% of parameters, that effective GPU memory utilization falls to about 5% on short SST2 sentences (roughly 24GB idle for Switch-base-128 and 50GB for Switch-base-256), and that despite load balancing a whole sentence activates fewer than 40% of experts in Switch-base-128 and fewer than 20% in Switch-base-256. At batch size 1, expert selection, invocation and communication take up to 72% of inference time on Switch-base-256, and the number of experts invoked dictates latency.
+
+The paper presents SiDA-MoE (Sparsity-inspired Data-Aware), an inference system that keeps only needed experts on the GPU and the rest in host main memory. A hash-building thread runs an offline-trained predictor that maps a batch's embeddings to each token's expert and scaling factor at every MoE layer, while an inference thread processes the previous batch, loads predicted experts with pipelined transfers, and evicts others under a memory budget with a FIFO cache. Routers are removed from the forward pass; fixed routers such as Hash or BASE layers can serve as the predictor directly.
+
+Corrupting or permuting other tokens on C4 with Switch-base-128 shows that a token's expert choice depends on only about 1 to 4 other tokens or positions. The predictor is therefore a 2-layer LSTM with SparseMax self-attention and a residual connection, trained with truncated knowledge distillation over the router's top-30 logits plus cross-entropy, since full distillation degraded the small predictor.
+
+On Switch-base-8/64/128/256 with SST2, MRPC and MultiRC on an A100 80GB GPU, against Standard, DeepSpeed and Tutel, SiDA-MoE saves over 80% of GPU memory on SST2, falling to over 40% (Switch-base-128) and 20% (Switch-base-256) on 200 to 500 token MultiRC inputs. Throughput over the baseline average reaches 2.60x and 3.93x for Switch-base-128 and 256 on SST2 and 1.26x and 1.57x on MultiRC, but only 1.01x to 1.04x for Switch-base-8; inference latency falls by up to 72% (down to 28% of the baselines' on Switch-base-256), with larger gains on shorter inputs. Across budgets from about 10 to 80GB, expert offloading gives higher throughput than layer-wise model parallelism.
+
+Top-3 expert prediction accuracy reaches 99.00% (Switch-base-8) and 98.78% (Switch-base-128) on SST2, about 90 to 92% on MultiRC. Downstream fidelity is 97.5 to 99% for Switch-base-8 and 92.6 to 93% for Switch-base-128; C4 perplexity rises from 6.68 to 18.49 for Switch-base-8 and 4.59 to 8.11 for Switch-base-256, so larger models tolerate misrouting better. The method is orthogonal to quantization, pruning and expert-caching schedulers, and the paper outlines GPU, main memory and SSD tiered offloading for models such as Switch-c-2048 (about 5TB) and a graph predictor using cross-layer activation dependencies.
+
+### Original abstract (arXiv)
+
+Mixture-of-Experts (MoE) has emerged as a favorable architecture in the era of large models due to its inherent advantage, i.e., enlarging model capacity without incurring notable computational overhead. Yet, the realization of such benefits often results in ineffective GPU memory utilization, as large portions of the model parameters remain dormant during inference. Moreover, the memory demands of large models consistently outpace the memory capacity of contemporary GPUs. Addressing this, we introduce SiDA-MoE (Sparsity-inspired Data-Aware), an efficient inference approach tailored for large MoE models. SiDA-MoE judiciously exploits both the system's main memory, which is now abundant and readily scalable, and GPU memory by capitalizing on the inherent sparsity on expert activation in MoE models. By adopting a data-aware perspective, SiDA-MoE achieves enhanced model efficiency with a neglectable performance drop. Specifically, SiDA-MoE attains a remarkable speedup in MoE inference with up to 3.93× throughput increasing, up to 72% latency reduction, and up to 80% GPU memory saving with down to 1% performance drop. This work paves the way for scalable and efficient deployment of large MoE models, even with constrained resources. Code is available at: https://github.com/timlee0212/SiDA-MoE.
+
+### Research topics this paper covers
+
+- **Serving large MoE models under limited GPU memory**: If you work on deploying Mixture-of-Experts models whose parameters exceed GPU memory, SiDA-MoE keeps only predicted-active experts on the GPU and holds the rest in host main memory, reporting up to 80% GPU memory saving on Switch Transformers (Section 4.1, Figure 8).
+- **Predicting expert activation before inference**: If you work on expert prefetching for MoE, this paper trains an offline predictor (called a hash function) that maps the input embedding sequence to the experts each token will use at every MoE layer, so experts can be loaded ahead of time instead of after each router call (Sections 3.2-3.3).
+- **Replacing MoE routers with a learned predictor**: If you study MoE gating, SiDA-MoE removes the routers from the forward pass entirely (they are offloaded to main memory) and substitutes the predictor's expert choices and scaling factors, while noting fixed routers such as Hash layers or BASE layers can be plugged in directly (Sections 3.1, 3.3).
+- **Pipelining expert selection with inference**: If you design MoE serving pipelines, the paper runs a hash-building thread that predicts expert tables for the next batch concurrently with the inference thread processing the current batch, with expert loading overlapped via pipeline parallelism and a FIFO expert cache under a memory budget (Section 3.1, Figure 5, Algorithm 1).
+- **MoE inference overhead profiling**: If you profile MoE inference cost, this paper measures that expert selection, expert invocation and communication take up to 72% of inference time on Switch-base-256 at batch size 1, growing with expert count, and notes that at small batch sizes the number of experts invoked dominates latency (Section 2.3, Figure 3, Remark 1).
+- **Sentence-level expert activation sparsity**: If you study expert usage patterns, the paper shows that even with load-balancing loss, a whole sentence activates fewer than 40% of experts in Switch-base-128 and fewer than 20% in Switch-base-256 on SST2, with idle ratios above 70% and 80% even for 80-token sentences (Section 2.4, Figure 4).
+- **Effective GPU memory utilization of MoE**: If you quantify memory waste in sparse models, the paper reports that MoE layers hold 78% to 99% of Switch Transformer parameters and that effective memory utilization can fall to about 5%, leaving roughly 24GB (Switch-base-128) and 50GB (Switch-base-256) idle on short SST2 inputs (Section 2.2, Table 2, Figure 2).
+- **Sparse cross-token dependency of routing decisions**: If you analyze what determines MoE routing, the paper corrupts or permutes random fractions of other tokens on C4 with Switch-base-128 and uses a combinatorial estimate to infer that a token's expert choice depends on only about 1 to 4 other tokens or positions (Section 3.4.1, Eq. 2, Figures 6-7).
+- **LSTM with sparsemax attention predictor**: If you need a lightweight sequence model that focuses on few inputs, the expert predictor is a 2-layer LSTM with self-attention whose weights use SparseMax, plus a residual connection from the current token, motivated by the sparse dependency finding (Section 3.4.2).
+- **Truncated knowledge distillation of router logits**: If you distill a large teacher's softmax into a low-capacity student, the paper computes the KD loss only over the teacher's top-T logits (T=30) and adds a cross-entropy term, because full-distribution KD degraded the small predictor (Section 3.5, Section 4 Hyperparameters).
+- **Accuracy of expert activation prediction**: If you need numbers on how predictable MoE routing is, top-3 hit rates of the predictor reach 99.00% (Switch-base-8, SST2) and 98.78% (Switch-base-128, SST2), dropping to about 90-92% on long MultiRC inputs (Section 4.6, Table 5).
+- **Accuracy cost of approximate routing**: If you assess the quality cost of predicted routing, fidelity is 97.5-99% for Switch-base-8 but 92.6-93% for Switch-base-128 on SST2/MRPC/MultiRC, and C4 perplexity rises notably (e.g. 6.68 to 18.49 for Switch-base-8, 4.59 to 8.11 for Switch-base-256), with larger models more tolerant (Section 4.4-4.5, Tables 3-4).
+- **Throughput and latency versus DeepSpeed and Tutel**: If you compare MoE inference systems, SiDA-MoE reports 2.60x and 3.93x throughput over the baseline average for Switch-base-128/256 on SST2, but only 1.01-1.04x for Switch-base-8, with gains shrinking on long MultiRC inputs (1.26x, 1.57x) and latency reduced to about 25% on SST2/MRPC and 60% on MultiRC (Section 4.2, Figures 9-10).
+- **Expert offloading versus model parallelism under memory budgets**: If you choose a strategy for a fixed GPU memory budget, the paper sweeps budgets from about 10 to 80GB on Switch-base-128/256 and finds data-aware expert offloading with a FIFO cache gives higher throughput than layer-wise model parallelism at every budget (Section 4.3, Figure 11).
+- **Effect of input length on MoE memory savings**: If you care how sequence length interacts with expert sparsity, memory reduction exceeds 80% on short SST2 sentences but falls to over 40% (Switch-base-128) and 20% (Switch-base-256) per the text for 200-500 token MultiRC inputs, since longer inputs touch more experts (Section 4.1, Figure 8).
+- **Hierarchical GPU-CPU-SSD expert offloading**: If you target trillion-scale MoE such as Switch-c-2048 (about 5TB), the discussion identifies host memory capacity as the limit and proposes GPU/main memory/SSD tiered expert offloading, plus a graph-structured predictor exploiting cross-layer activation dependencies (Section 6).
+- **Positioning among MoE serving systems**: If you survey efficient MoE inference, the related work contrasts SiDA-MoE's data-aware look-ahead prediction with communication-focused systems (DeepSpeed-MoE, Tutel, SE-MoE), task-enforced sparsity (M3ViT, Edge-MoE) and expert-caching schedulers (EdgeMoE, dynamic expert swapping), and states it is orthogonal to quantization and pruning (Section 5).
+
+### Citation
+
+```bibtex
+@inproceedings{du2024sida,
+  title     = {SiDA: Sparsity-Inspired Data-Aware Serving for Efficient and Scalable Large Mixture-of-Experts Models},
+  author    = {Du, Zhixu and Li, Shiyu and Wu, Yuhao and Jiang, Xiangyu and Sun, Jingwei and Zheng, Qilin and Wu, Yongkai and Li, Ang and Li, Hai and Chen, Yiran},
+  booktitle = {Proceedings of the Seventh Conference on Machine Learning and Systems (MLSys 2024)},
+  year      = {2024},
+  url       = {https://arxiv.org/abs/2310.18859}
+}
+```
+
+## Rethinking Normalization Methods in Federated Learning
+
+- Venue: DistributedML @ CoNEXT 2022
+- Authors: Zhixu Du, Jingwei Sun, Ang Li, Pin-Yu Chen, Jianyi Zhang, Hai (Helen) Li, Yiran Chen
+- arXiv: https://arxiv.org/abs/2210.03277
+- Project page: https://zhixudu.github.io/projects/fednorm/
+- Code: https://github.com/ZhixuDu/FedNorm
+
+### Extended abstract
+
+This paper explains why normalization layers matter in federated learning (FL) and why batch normalization (BatchNorm) degrades the FedAvg global model. It identifies external covariate shift: because devices run independent multi-step local training, per-channel feature statistics diverge across devices and neurons must re-adapt to a new feature distribution after every aggregation, which slows global convergence.
+
+A fully connected layer analysis with whitened inputs shows that external covariate shift amounts to a shift in weight norms: when one client's weights have a much larger norm, averaging lets it dominate and obliterates the contribution of clients with small-norm weights. Normalization layers counter this through their scale-invariance: the gradient of a scale-invariant BatchNorm or LayerNorm layer is orthogonal to the preceding weights, so the squared weight norm grows only as the initial norm plus accumulated squared gradients, keeping the norms of clients that share an initialization balanced.
+
+The paper argues that BatchNorm fails in FL not only because of non-IID data but because the same channel is trained to have different statistics on different devices, so averaging local running statistics on the server yields statistics that mismatch the aggregated model's features. A toy MNIST experiment supports this: two 3-layer, single-channel convolutional models with BatchNorm, trained from the same initialization on data that differ only in mean, end up with clearly different output statistics in the same channel. LayerNorm normalizes each sample across channels, keeps no cross-device running statistics, and is proposed as the replacement. The paper contrasts this explanation with FedBN (personalized FL only), GroupNorm, and HeteroFL's static BatchNorm.
+
+Experiments run FedAvg on CIFAR-10 split pathologically across 100 devices (2 classes, 100 samples per class each), 10 devices per round, 10 local epochs, batch size 64, SGD with learning rate 0.01, and 5000 rounds over three seeds on TITAN RTX GPUs, with VGG-11, ResNet-18 and a simple CNN. It compares group, layer, instance, batch, fixed (non-aggregated) batch, and no normalization. LayerNorm converges fastest and reaches the best or near-best accuracy: 63.52% on VGG-11 (11.96 and 27.01 points above BatchNorm and no normalization), 59.70% on ResNet-18 (BatchNorm 34.38%), and 52.02% on the CNN (BatchNorm 33.29%). GroupNorm tracks LayerNorm closely (63.10% on VGG-11), InstanceNorm trails it on all three models, and fixed BatchNorm does not help (33.85% on ResNet-18). ResNet-18 without normalization reaches 60.73%, attributed to residual connections keeping weights near initialization, but needs careful hyperparameter tuning for stable training.
+
+### Original abstract (arXiv)
+
+Federated learning (FL) is a popular distributed learning framework that can reduce privacy risks by not explicitly sharing private data. In this work, we explicitly uncover external covariate shift problem in FL, which is caused by the independent local training processes on different devices. We demonstrate that external covariate shifts will lead to the obliteration of some devices' contributions to the global model. Further, we show that normalization layers are indispensable in FL since their inherited properties can alleviate the problem of obliterating some devices' contributions. However, recent works have shown that batch normalization, which is one of the standard components in many deep neural networks, will incur accuracy drop of the global model in FL. The essential reason for the failure of batch normalization in FL is poorly studied. We unveil that external covariate shift is the key reason why batch normalization is ineffective in FL. We also show that layer normalization is a better choice in FL which can mitigate the external covariate shift and improve the performance of the global model. We conduct experiments on CIFAR10 under non-IID settings. The results demonstrate that models with layer normalization converge fastest and achieve the best or comparable accuracy for three different model architectures.
+
+### Research topics this paper covers
+
+- **External covariate shift in federated learning**: If you study why FedAvg global models converge slowly, this paper names and defines external covariate shift: per-channel feature statistics diverge across clients because each runs independent local training, so neurons must re-adapt after every aggregation (Section 1, Section 3.1, Figure 1).
+- **Why batch normalization fails in federated learning**: If you work on BatchNorm in FL, this paper argues the accuracy drop is not only due to non-IID data: clients' channel statistics drift apart during local training, so averaged running statistics on the server mismatch the aggregated model's real feature statistics (Section 3.3).
+- **Layer normalization as BatchNorm replacement in FL**: If you are choosing a normalization layer for a federated CNN, this paper recommends LayerNorm because it normalizes per sample and has no cross-client running statistics; it gives the fastest convergence and best or near-best CIFAR-10 accuracy on CNN, VGG-11 and ResNet-18 (Section 3.4, Table 2, Figure 4).
+- **Weight-norm imbalance obliterating client contributions**: If you study aggregation fairness or client contribution in FedAvg, this paper shows with an FC-layer analysis that clients whose weights have much larger norms dominate the averaged model, erasing the contribution of small-norm clients (Section 3.1, Figure 2).
+- **Scale invariance keeps client weight norms balanced**: If you work on theory of normalization and auto learning-rate tuning, this paper uses the scale-invariance of BN/LN (gradient orthogonal to weights, Lemma 1) to show weight norms grow as initial norm plus accumulated squared gradients, so clients starting from the same initialization keep comparable norms (Section 2.2, Section 3.2, Eq. 5 and 7).
+- **Two-device toy experiment on channel statistics**: If you want direct evidence of client feature-statistics divergence, this paper trains two identical 3-layer single-channel conv models with BatchNorm on MNIST from the same initialization, with data differing only in mean, and shows the same channel ends up with clearly different output statistics on each device (Section 3.3, Figure 3).
+- **Comparing BN, GN, LN, IN and no normalization in FedAvg**: If you need a benchmark of normalization layers under FedAvg, this paper compares group, layer, instance, batch, fixed (non-aggregated) batch normalization and no normalization on CIFAR-10 with VGG-11, ResNet-18 and a LeNet-style CNN over 5000 rounds and three seeds (Section 4, Table 2).
+- **Group normalization performs close to layer normalization**: If you use GroupNorm in FL following Hsieh et al., this paper finds GroupNorm tracks LayerNorm closely in all three architectures (e.g., 63.10% vs 63.52% on VGG-11), and notes GroupNorm as instance-based normalization may be sensitive to sample noise (Section 4.2, Table 2, Section 5).
+- **Instance norm and non-aggregated BatchNorm statistics underperform**: If you consider keeping BatchNorm statistics local (not aggregated) or using InstanceNorm, this paper finds fixed BatchNorm is no better than standard BatchNorm (e.g., 33.85% vs 34.38% on ResNet-18) and InstanceNorm trails LayerNorm on all three models (Table 2).
+- **ResNet-18 without normalization in federated learning**: If you train residual networks in FL, this paper reports that ResNet-18 with no normalization reaches 60.73% versus 59.70% for LayerNorm and 34.38% for BatchNorm, attributing this to residual connections keeping weights near initialization, but notes it needs careful hyperparameter tuning for stable training (Section 4.2, Table 2).
+- **Pathological non-IID CIFAR-10 FedAvg setup**: If you replicate label-skew FL experiments, this paper uses CIFAR-10 split across 100 devices with 2 classes and 100 samples per class each, 10 clients sampled per round, 10 local epochs, batch size 64, SGD lr 0.01, 5000 rounds, on TITAN RTX GPUs (Section 4, Section 4.1).
+- **Normalization effects on federated convergence speed**: If you care about communication rounds to convergence in FL, this paper's accuracy-vs-rounds curves show LayerNorm converging fastest across CNN, VGG-11 and ResNet-18, with BatchNorm lagging and VGG-11 LayerNorm gaining 11.96 and 27.01 points over BatchNorm and no normalization (Section 4.2, Figure 4).
+- **Rethinking FedBN, HeteroFL static BN and GroupNorm in FL**: If you survey normalization alternatives for FL, this paper positions FedBN (local BN, limited to personalized FL), GroupNorm (Hsieh et al.) and HeteroFL's static BatchNorm, arguing none explains why BatchNorm fails and offering external covariate shift as that explanation (Section 5).
+
+### Citation
+
+```bibtex
+@inproceedings{du2022fednorm,
+  title     = {Rethinking Normalization Methods in Federated Learning},
+  author    = {Du, Zhixu and Sun, Jingwei and Li, Ang and Chen, Pin-Yu and Zhang, Jianyi and Li, Hai and Chen, Yiran},
+  booktitle = {Proceedings of the 3rd International Workshop on Distributed Machine Learning (DistributedML '22)},
+  year      = {2022},
+  doi       = {10.1145/3565010.3569062},
+  url       = {https://arxiv.org/abs/2210.03277}
 }
 ```
