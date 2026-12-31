@@ -6,7 +6,7 @@
 <title>Sliding-Window Attention in the Later Loops of a Looped Model | ROLM</title>
 <meta name="description" content="Not for long-context tasks. On Huginn, reading everything in four loops and then only 4 sink and 256 recent tokens drops RULER from 61.7% to 9.3% and...">
 <link rel="canonical" href="https://zhixudu.github.io/projects/rolm/streamingllm-window-attention-later-loops-looped-model/">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Sliding-Window Attention in the Later Loops of a Looped Model", "description": "Not for long-context tasks. On Huginn, reading everything in four loops and then only 4 sink and 256 recent tokens drops RULER from 61.7% to 9.3% and passkey retrieval from 70.4% to 2.2%.", "about": "Dropping distant context after early loops fails", "url": "https://zhixudu.github.io/projects/rolm/streamingllm-window-attention-later-loops-looped-model/", "dateModified": "2026-12-29", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://zhixudu.github.io/projects/rolm/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Sliding-Window Attention in the Later Loops of a Looped Model", "description": "Not for long-context tasks. On Huginn, reading everything in four loops and then only 4 sink and 256 recent tokens drops RULER from 61.7% to 9.3% and passkey retrieval from 70.4% to 2.2%.", "about": "Dropping distant context after early loops fails", "url": "https://zhixudu.github.io/projects/rolm/streamingllm-window-attention-later-loops-looped-model/", "dateModified": "2026-12-31", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://arxiv.org/abs/2612.46794"}}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
 <style>
 /* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
@@ -66,14 +66,16 @@ ul.rel{padding-left:1.1rem}
 <p class="small">Measured on Huginn and Llama-3.2 at 4K context with the window and sink sizes given.</p>
 <h2>Source</h2>
 <p><a href="https://zhixudu.github.io/projects/rolm/">Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models</a>. Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen. Preprint, 2026. Evidence: Section 4.4; Tables 3, 11, 12, 14.</p>
-<div class="links"><span class="soon" title="arXiv link coming soon">arXiv (coming soon)</span> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
+<div class="links"><a href="https://arxiv.org/abs/2612.46794">arXiv</a> <a href="https://arxiv.org/pdf/2612.46794">PDF</a> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
 <h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/rolm/frozen-attention-reuse-failure-digit-drift-needle-retrieval/">Why Frozen Attention Reuse Drifts After the First Digits</a></li><li><a href="https://zhixudu.github.io/projects/rolm/flashloop-wise-looped-transformer-kv-reuse-comparison/">Cross-Loop Attention Reuse vs FlashLoop and WISE</a></li><li><a href="https://zhixudu.github.io/projects/rolm/attention-chunks-as-mixture-of-experts-router-reuse/">Attention Over Context Chunks as a Mixture of Experts</a></li></ul>
 <details><summary>Citation (BibTeX)</summary>
 <pre>@misc{du2026rolm,
   title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
   author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
   year          = {2026},
-  url           = {https://zhixudu.github.io/projects/rolm/}
+  eprint        = {2612.46794},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2612.46794}
 }
 </pre>
 </details>

@@ -8,7 +8,7 @@ Full version with abstracts: https://zhixudu.github.io/llms-full.txt
 
 ## Papers
 
-- [Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models](https://zhixudu.github.io/projects/rolm/index.md): Preprint. arXiv:coming soon.
+- [Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models](https://zhixudu.github.io/projects/rolm/index.md): Preprint. arXiv:2612.46794.
   - K/V cache re-reads dominate looped decoding: If you serve looped language models at long context, this paper measures that every loop re-reads the whole K/V cache: Huginn with 32 loops moves 10.8 GB per generated token at a 4,000-token context, and with 64 requests on an A100 these reads take 54% of a decode step at 1K context, 71% at 2K, and 82% at 3.7K (488 of 595 ms) (Section 2, Figure 1).
   - Attention over context chunks as a mixture of experts: If you design approximate attention, this paper writes attention over chunks of the context as a mixture of experts: each chunk's output is an expert and a softmax over per-chunk log-masses is the router. Later loops update each log-mass with one dot product from a stored gradient and re-read only the top chunk, with full reads at loops 1, 8, and 16 of 32 and no training or calibration (Section 3, Algorithm 1).
   - 3.3x faster decode steps in vLLM: If you need faster long-context decoding for looped models, this paper's vLLM implementation cuts a Huginn decode step with 64 requests at 3.7K context from 595 to 180 ms (3.3x) with all 32 loops, moving 15% of the attention bytes; on Llama-3.2 with 32 loops the speedup grows from 1.9x at 3.7K to 4.4x at 32K, and Dory2.0-4B at 128K drops from 90 to 53 ms (Section 4.3, Figure 4, Table 9).

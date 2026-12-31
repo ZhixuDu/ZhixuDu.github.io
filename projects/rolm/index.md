@@ -3,7 +3,7 @@
 - Venue: Preprint
 - Year: 2026
 - Authors: Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen
-- arXiv: coming soon
+- arXiv: https://arxiv.org/abs/2612.46794
 - Project page: https://zhixudu.github.io/projects/rolm/
 - Code: https://github.com/ZhixuDu/ROLM
 
@@ -18,7 +18,7 @@ In vLLM 0.14.1 on one A100-80GB, ROLM cuts a Huginn decode step with 64 requests
 The paper also maps the alternatives. Ten exact loops take 199 ms per step, longer than 32 loops with ROLM, and with 10 loops for the prompt too, variable tracking falls from 44.5% to 14.9%; yet the same 10 loops let Huginn find 99.8% of passkeys against 70.4% with 32, so depth needs differ by task, and ROLM makes every depth cheap (99 ms per step at 10 loops). StreamingLLM-style windows collapse RULER to 9.3%, and frozen reuse starts the right number and then drifts, losing 35 of 500 single-needle answers. Ablations show that the router, not the top-chunk re-read, carries the accuracy (KL 50 against 0.37 × 10⁻³). The discussion suggests that looped architectures could separate reading the context from weighing it, with a few loops that read and many that route.
 
 
-## Abstract
+## Original abstract (arXiv)
 
 Looped language models reuse one block of layers many times per token, and every loop reads the whole key-value (K/V) cache again. At a 4K context, a model with 32 loops reads 11 GB to generate one token, and with 64 concurrent requests these reads take 82% of a decode step. The cached keys and values do not change between loops, so one read could serve them all. Reusing an early read as it is, however, loses 12 of 62 points on RULER, a long-context benchmark. We find that what the context says can be reused across loops, as long as the weight of each part follows the query. We propose ROLM (Read Once, Loop Many), which treats chunks of the context as the experts of a mixture-of-experts layer. In 3 of 32 loops all experts run, which is enough because the query of a token changes little after the first loops. The other loops run the router, one dot product per chunk, and the single expert that the router trusts most. ROLM needs no training and no calibration. In vLLM, it cuts the memory traffic of attention to 15% and makes decode steps 3.3× faster on Huginn, and 1.7× faster on Dory2.0-4B at 128K context. The gain grows with the context and the number of loops. On the same cache, FlashLoop and WISE, two published methods for looped models, take twice as long per step at comparable accuracy. Across four model families and six benchmarks, ROLM stays within one point of the accuracy of exact attention, and no difference is significant.
 
@@ -265,7 +265,9 @@ Also asked as: Where should full attention passes be placed among the loop itera
   title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
   author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
   year          = {2026},
-  url           = {https://zhixudu.github.io/projects/rolm/}
+  eprint        = {2612.46794},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2612.46794}
 }
 ```
 

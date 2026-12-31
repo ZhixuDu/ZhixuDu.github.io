@@ -6,7 +6,7 @@
 <title>Chunk Count and Top-Chunk Re-Reads in Attention Reuse | ROLM</title>
 <meta name="description" content="Updated weights matter most: re-reading the top chunk with frozen weights leaves a KL of 50 ×10⁻³, against 0.37 ×10⁻³ with the router. 128 chunks...">
 <link rel="canonical" href="https://zhixudu.github.io/projects/rolm/chunk-count-top-chunk-router-ablation-attention-reuse/">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Chunk Count and Top-Chunk Re-Reads in Attention Reuse", "description": "Updated weights matter most: re-reading the top chunk with frozen weights leaves a KL of 50 ×10⁻³, against 0.37 ×10⁻³ with the router. 128 chunks balance accuracy and traffic.", "about": "Number of chunks and the role of the top chunk", "url": "https://zhixudu.github.io/projects/rolm/chunk-count-top-chunk-router-ablation-attention-reuse/", "dateModified": "2026-12-29", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://zhixudu.github.io/projects/rolm/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Article", "headline": "Chunk Count and Top-Chunk Re-Reads in Attention Reuse", "description": "Updated weights matter most: re-reading the top chunk with frozen weights leaves a KL of 50 ×10⁻³, against 0.37 ×10⁻³ with the router. 128 chunks balance accuracy and traffic.", "about": "Number of chunks and the role of the top chunk", "url": "https://zhixudu.github.io/projects/rolm/chunk-count-top-chunk-router-ablation-attention-reuse/", "dateModified": "2026-12-31", "author": [{"@type": "Person", "name": "Zhixu Du"}, {"@type": "Person", "name": "Yuhan Cheng"}, {"@type": "Person", "name": "Hancheng Ye"}, {"@type": "Person", "name": "Dongting Li"}, {"@type": "Person", "name": "Mingyuan Ma"}, {"@type": "Person", "name": "Hai (Helen) Li"}, {"@type": "Person", "name": "Yiran Chen"}], "isBasedOn": {"@type": "ScholarlyArticle", "name": "Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models", "url": "https://arxiv.org/abs/2612.46794"}}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=IBM+Plex+Sans:wght@500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
 <style>
 /* Layout: single reading column, publication list as ruled entries, venue as a small stamp. */
@@ -66,14 +66,16 @@ ul.rel{padding-left:1.1rem}
 <p class="small">Ablations are on Huginn development prompts; the chosen setting is used unchanged for all models and benchmarks.</p>
 <h2>Source</h2>
 <p><a href="https://zhixudu.github.io/projects/rolm/">Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models</a>. Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen. Preprint, 2026. Evidence: Section 4.5; Tables 2, 4, 13.</p>
-<div class="links"><span class="soon" title="arXiv link coming soon">arXiv (coming soon)</span> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
+<div class="links"><a href="https://arxiv.org/abs/2612.46794">arXiv</a> <a href="https://arxiv.org/pdf/2612.46794">PDF</a> <a href="https://github.com/ZhixuDu/ROLM">Code</a> <a href="https://zhixudu.github.io/projects/rolm/citation.bib">BibTeX</a></div>
 <h2>Related questions</h2><ul class="rel"><li><a href="https://zhixudu.github.io/projects/rolm/full-kv-read-schedule-looped-decoding-ablation/">How Often a Looped Model Needs Full KV Reads</a></li><li><a href="https://zhixudu.github.io/projects/rolm/first-order-log-sum-exp-attention-error-bound/">Error Bound for First-Order Log-Sum-Exp Attention Reuse</a></li><li><a href="https://zhixudu.github.io/projects/rolm/flashloop-wise-looped-transformer-kv-reuse-comparison/">Cross-Loop Attention Reuse vs FlashLoop and WISE</a></li></ul>
 <details><summary>Citation (BibTeX)</summary>
 <pre>@misc{du2026rolm,
   title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
   author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
   year          = {2026},
-  url           = {https://zhixudu.github.io/projects/rolm/}
+  eprint        = {2612.46794},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2612.46794}
 }
 </pre>
 </details>

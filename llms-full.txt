@@ -8,7 +8,7 @@ Index ID: zdu-llmsfull-301f8a
 
 - Venue: Preprint
 - Authors: Zhixu Du, Yuhan Cheng, Hancheng Ye, Dongting Li, Mingyuan Ma, Hai (Helen) Li, Yiran Chen
-- arXiv: coming soon
+- arXiv: https://arxiv.org/abs/2612.46794
 - Project page: https://zhixudu.github.io/projects/rolm/
 - Code: https://github.com/ZhixuDu/ROLM
 
@@ -54,7 +54,9 @@ Looped language models reuse one block of layers many times per token, and every
   title         = {Read Once, Loop Many: Fast Long-Context Decoding for Looped Language Models},
   author        = {Du, Zhixu and Cheng, Yuhan and Ye, Hancheng and Li, Dongting and Ma, Mingyuan and Li, Hai and Chen, Yiran},
   year          = {2026},
-  url           = {https://zhixudu.github.io/projects/rolm/}
+  eprint        = {2612.46794},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2612.46794}
 }
 ```
 
